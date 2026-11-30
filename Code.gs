@@ -600,11 +600,43 @@ function capturaRapida_(texto, origem) {
   }, origem);
 }
 
-// ===================== BOT PRIVADO TELEGRAM + GEMINI (CUSTO R$ 0) =====================
+// ===================== ASSISTENTE PESSOAL TELEGRAM + GEMINI (CUSTO R$ 0) =====================
+
+const PROCESS_TEMPLATES_GS = {
+  Abertura: [
+    'Documentos enviados / recebidos',
+    'Viabilidade e Contrato Social',
+    'Protocolo Junta / CNPJ / IE / Alvará',
+    'Certificado Digital e Regime Tributário',
+    'Cadastro completo no sistema contábil',
+    'Boas-vindas e 1º fechamento conferido'
+  ],
+  Onboarding: [
+    'Contrato assinado e procuração e-CAC',
+    'Docs e balancete do contador anterior',
+    'Cadastro da empresa e equipe no sistema',
+    'Reunião de alinhamento com o cliente',
+    '1º mês conferido e rodando liso'
+  ],
+  'Alteração': [
+    'Documentos e definições recebidos',
+    'Minuta aprovada e assinada',
+    'Protocolo Junta Comercial',
+    'Atualização RFB / Prefeitura / Órgãos',
+    'Atualizado no sistema e confirmado com cliente'
+  ],
+  Consultoria: [
+    'Levantamento de documentos e dados',
+    'Diagnóstico, estudo e cálculos',
+    'Reunião de apresentação / entrega',
+    'Protocolos e execução das ações',
+    'Acompanhamento final e encerrado'
+  ]
+};
 
 /**
  * Execute esta função 1 única vez no editor do Apps Script depois de cadastrar
- * TELEGRAM_BOT_TOKEN nas Propriedades do script. Ela registra o Webhook automaticamente.
+ * TELEGRAM_BOT_TOKEN nas Propriedades do script. Registra o Webhook e o menu de comandos.
  */
 function configurarWebhookTelegram() {
   const props = PropertiesService.getScriptProperties();
@@ -618,6 +650,20 @@ function configurarWebhookTelegram() {
     payload: JSON.stringify({ url: webAppUrl }),
     muteHttpExceptions: true
   });
+  UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/setMyCommands`, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({
+      commands: [
+        { command: 'hoje',      description: 'Agenda de hoje + Top 3 + resumo' },
+        { command: 'cobrar',    description: 'Tudo que vence hoje ou está atrasado' },
+        { command: 'processos', description: 'Radar de aberturas, alterações e consultorias' },
+        { command: 'equipe',    description: 'Pendências por pessoa (ex: /equipe Karen)' },
+        { command: 'ajuda',     description: 'Ver como usar o assistente' }
+      ]
+    }),
+    muteHttpExceptions: true
+  });
   Logger.log(resp.getContentText());
   return resp.getContentText();
 }
@@ -625,12 +671,127 @@ function configurarWebhookTelegram() {
 function enviarMensagemTelegram_(chatId, texto) {
   const token = String(PropertiesService.getScriptProperties().getProperty('TELEGRAM_BOT_TOKEN') || '').trim();
   if (!token || !chatId) return;
+  const maxLen = 3900;
+  const body = String(texto || '').slice(0, maxLen);
   UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'post',
     contentType: 'application/json',
-    payload: JSON.stringify({ chat_id: chatId, text: texto }),
+    payload: JSON.stringify({ chat_id: chatId, text: body }),
     muteHttpExceptions: true
   });
+}
+
+function fmtDateBRGs_(iso) {
+  const p = String(iso || '').split('-');
+  return p.length === 3 ? `${p[2]}/${p[1]}` : String(iso || '—');
+}
+
+function fmtMinGs_(m) {
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+function resumoHojeTelegram_() {
+  const hoje = fmtDate_(new Date());
+  const eventos = listarEventosPeriodo_()
+    .filter(e => e.date === hoje && !e.allDay)
+    .sort((a, b) => a.startMin - b.startMin);
+  const demandas = listarDemandas_();
+  const leads = listarLeads_();
+
+  const linhas = [`📅 RESUMO DE HOJE (${fmtDateBRGs_(hoje)})`, ''];
+
+  linhas.push('🕒 AGENDA:');
+  if (eventos.length) {
+    eventos.forEach(ev => linhas.push(`• ${fmtMinGs_(ev.startMin)}–${fmtMinGs_(ev.endMin)} · ${ev.title} (${ev.front})`));
+  } else {
+    linhas.push('• Agenda livre hoje!');
+  }
+
+  const minhas = demandas
+    .filter(c => c.stage !== 'done' && c.stage !== 'waiting' && c.type !== 'Processo' && (!c.assignee || c.assignee === 'Comigo'))
+    .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.priority).localeCompare(String(b.priority)))
+    .slice(0, 3);
+
+  linhas.push('', '⚡ TOP 3 NA SUA MÃO:');
+  if (minhas.length) {
+    minhas.forEach((c, i) => linhas.push(`${i + 1}. [${c.front}] ${c.title} (${fmtDateBRGs_(c.due)})`));
+  } else {
+    linhas.push('• Nenhuma execução solta pendente!');
+  }
+
+  const cobrarDem = demandas.filter(c => c.stage !== 'done' && (c.due && c.due <= hoje) && (c.type === 'Processo' || c.type === 'Follow-up' || c.stage === 'waiting' || (c.assignee && c.assignee !== 'Comigo'))).length;
+  const cobrarCrm = leads.filter(l => l.stage !== 'fechado' && l.stage !== 'perdido' && l.nextDate && l.nextDate <= hoje).length;
+  const procsAtivos = demandas.filter(c => c.stage !== 'done' && (c.type === 'Processo' || (c.checklist && c.checklist.length))).length;
+
+  linhas.push('', `🔔 Cobranças vencidas/hoje: ${cobrarDem + cobrarCrm} (use /cobrar)`);
+  linhas.push(`📋 Processos ativos: ${procsAtivos} (use /processos)`);
+  return linhas.join('\n');
+}
+
+function resumoCobrarTelegram_() {
+  const hoje = fmtDate_(new Date());
+  const demandas = listarDemandas_()
+    .filter(c => c.stage !== 'done' && (!c.due || c.due <= hoje) && (c.type === 'Processo' || c.type === 'Follow-up' || c.stage === 'waiting' || (c.assignee && c.assignee !== 'Comigo')))
+    .sort((a, b) => String(a.due).localeCompare(String(b.due)));
+  const leads = listarLeads_()
+    .filter(l => l.stage !== 'fechado' && l.stage !== 'perdido' && (!l.nextDate || l.nextDate <= hoje))
+    .sort((a, b) => String(a.nextDate).localeCompare(String(b.nextDate)));
+
+  if (!demandas.length && !leads.length) return '✅ Fila de cobrança zerada hoje!';
+
+  const linhas = [`🔔 PARA COBRAR HOJE (${demandas.length + leads.length})`, ''];
+  demandas.forEach(c => {
+    const resp = c.assignee && c.assignee !== 'Comigo' ? `👤 ${c.assignee}` : 'Operacional';
+    const prox = (c.checklist || []).find(s => !s.done);
+    const extra = prox ? ` · Próx: ${prox.text}` : '';
+    linhas.push(`• [${c.front}] ${c.title}\n   ${resp} · Venc ${fmtDateBRGs_(c.due)}${extra}`);
+  });
+  leads.forEach(l => {
+    linhas.push(`• [CRM · ${l.front}] ${l.name} (${l.temp})\n   Retorno ${fmtDateBRGs_(l.nextDate)}${l.nextStep ? ' · ' + l.nextStep : ''}`);
+  });
+  return linhas.join('\n');
+}
+
+function resumoProcessosTelegram_() {
+  const procs = listarDemandas_()
+    .filter(c => c.stage !== 'done' && (c.type === 'Processo' || (c.checklist && c.checklist.length)))
+    .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')));
+  if (!procs.length) return '📋 Nenhum processo em andamento no momento.';
+  const linhas = [`📋 PROCESSOS EM ANDAMENTO (${procs.length})`, ''];
+  procs.forEach(c => {
+    const list = c.checklist || [];
+    const doneN = list.filter(s => s.done).length;
+    const prox = list.find(s => !s.done);
+    linhas.push(`• [${c.front}] ${c.title} (${c.processModel || 'Processo'} · ${doneN}/${list.length})`);
+    linhas.push(`   👤 ${c.assignee || 'Comigo'} · Checar ${fmtDateBRGs_(c.due)}${prox ? '\n   ▶ ' + prox.text : ''}`);
+  });
+  return linhas.join('\n');
+}
+
+function resumoEquipeTelegram_(nomeFiltro) {
+  const alvo = String(nomeFiltro || '').trim().toLowerCase();
+  const abertas = listarDemandas_().filter(c => c.stage !== 'done');
+  if (!alvo) {
+    const contagem = {};
+    abertas.forEach(c => {
+      const r = c.assignee || 'Comigo';
+      contagem[r] = (contagem[r] || 0) + 1;
+    });
+    const linhas = ['👥 PENDÊNCIAS POR PESSOA', ''];
+    Object.keys(contagem).sort().forEach(k => linhas.push(`• ${k}: ${contagem[k]} item(ns)`));
+    linhas.push('', 'Dica: mande /equipe Karen (ou pergunte por áudio: "o que está com a Karen?").');
+    return linhas.join('\n');
+  }
+  const lista = abertas
+    .filter(c => String(c.assignee || '').toLowerCase().indexOf(alvo) >= 0)
+    .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')));
+  if (!lista.length) return `✅ Nenhuma pendência aberta com "${nomeFiltro}"!`;
+  const linhas = [`👤 PENDÊNCIAS COM ${nomeFiltro.toUpperCase()} (${lista.length})`, ''];
+  lista.forEach(c => {
+    const prox = (c.checklist || []).find(s => !s.done);
+    linhas.push(`• [${c.front}] ${c.title} · ${fmtDateBRGs_(c.due)}${prox ? '\n   ▶ ' + prox.text : ''}`);
+  });
+  return linhas.join('\n');
 }
 
 function tratarWebhookTelegram_(update) {
@@ -646,16 +807,27 @@ function tratarWebhookTelegram_(update) {
     const pinInformado = text.replace(/^\/autorizar\s+/i, '').trim();
     if (validarPin_(pinInformado)) {
       props.setProperty('TELEGRAM_ALLOWED_CHAT_ID', chatId);
-      enviarMensagemTelegram_(chatId, '✅ Telegram vinculado com segurança!\n\nAgora pode mandar textos, áudios rápidos ou encaminhar mensagens de clientes que eu já lanço direto na sua Central.');
+      enviarMensagemTelegram_(chatId, '✅ Assistente Mateus vinculado com segurança!\n\nMande áudios (de 5s ou vários minutos), textos ou encaminhe mensagens de clientes. Use /hoje, /cobrar, /processos ou /equipe Karen para consultar na hora.');
     } else {
       enviarMensagemTelegram_(chatId, '❌ PIN incorreto.');
     }
     return;
   }
 
-  if (/^\/start\b/i.test(text)) {
+  if (/^\/(start|ajuda|help)\b/i.test(text)) {
     if (allowedId === chatId) {
-      enviarMensagemTelegram_(chatId, '👋 Central Mateus conectada! Mande um áudio ou texto (ex: "Cobrar Karen contrato Alfa sexta" ou "Reunião Rafael SR amanhã 14h").');
+      enviarMensagemTelegram_(chatId, [
+        '👋 Assistente Central Mateus pronto!',
+        '',
+        '🎙️ Pode mandar ÁUDIO ou TEXTO:',
+        '• Lançar 1 ou várias tarefas de uma vez',
+        '• Criar processo (abertura, alteração, troca de contador, consultoria)',
+        '• Agendar reunião na Google Agenda ou criar Lead no CRM',
+        '• Perguntar por voz: "O que tenho hoje?" ou "O que está com a Karen?"',
+        '',
+        '⚡ Comandos rápidos:',
+        '/hoje · /cobrar · /processos · /equipe Karen'
+      ].join('\n'));
     } else {
       enviarMensagemTelegram_(chatId, '🔒 Bot privado.\nPara vincular sua conta, envie:\n/autorizar SEU_PIN');
     }
@@ -668,20 +840,29 @@ function tratarWebhookTelegram_(update) {
     return;
   }
 
+  // Comandos rápidos de consulta (funcionam mesmo sem Gemini!)
+  if (/^\/hoje\b/i.test(text)) { enviarMensagemTelegram_(chatId, resumoHojeTelegram_()); return; }
+  if (/^\/cobrar\b/i.test(text)) { enviarMensagemTelegram_(chatId, resumoCobrarTelegram_()); return; }
+  if (/^\/processos\b/i.test(text)) { enviarMensagemTelegram_(chatId, resumoProcessosTelegram_()); return; }
+  if (/^\/equipe\b/i.test(text)) {
+    const pessoa = text.replace(/^\/equipe\s*/i, '').trim();
+    enviarMensagemTelegram_(chatId, resumoEquipeTelegram_(pessoa));
+    return;
+  }
+
   const geminiKey = String(props.getProperty('GEMINI_API_KEY') || '').trim();
 
-  // Áudio / Nota de Voz
+  // Áudio / Nota de Voz (aceita áudios curtos ou longos de vários minutos!)
   if (msg.voice || msg.audio) {
     if (!geminiKey) {
-      enviarMensagemTelegram_(chatId, '🎙️ Para transcrever áudios, adicione sua chave gratuita GEMINI_API_KEY nas Propriedades do Apps Script. (Por texto já funciona normalmente!)');
+      enviarMensagemTelegram_(chatId, '🎙️ Para transcrever áudios, adicione sua chave gratuita GEMINI_API_KEY nas Propriedades do Apps Script. (Por texto e comandos /hoje /cobrar já funciona!)');
       return;
     }
     try {
       const fileId = (msg.voice && msg.voice.file_id) || (msg.audio && msg.audio.file_id);
       const mime = (msg.voice && msg.voice.mime_type) || (msg.audio && msg.audio.mime_type) || 'audio/ogg';
-      const parsed = classificarComGemini_(geminiKey, null, baixarArquivoTelegramBase64_(fileId), mime);
-      const resumo = salvarItemClassificado_(parsed, 'Telegram Áudio');
-      enviarMensagemTelegram_(chatId, resumo);
+      const parsed = interpretarComGemini_(geminiKey, null, baixarArquivoTelegramBase64_(fileId), mime);
+      enviarMensagemTelegram_(chatId, executarRespostaAssistente_(parsed, 'Telegram Áudio'));
     } catch (err) {
       enviarMensagemTelegram_(chatId, '⚠️ Erro ao processar áudio: ' + err.message);
     }
@@ -692,9 +873,8 @@ function tratarWebhookTelegram_(update) {
   if (text) {
     try {
       if (geminiKey) {
-        const parsed = classificarComGemini_(geminiKey, text, null, null);
-        const resumo = salvarItemClassificado_(parsed, 'Telegram');
-        enviarMensagemTelegram_(chatId, resumo);
+        const parsed = interpretarComGemini_(geminiKey, text, null, null);
+        enviarMensagemTelegram_(chatId, executarRespostaAssistente_(parsed, 'Telegram'));
       } else {
         const res = capturaRapida_(text, 'Telegram');
         enviarMensagemTelegram_(chatId, `✅ Capturado na Central!\n📌 ${text}\n🆔 ${res && res.id ? res.id : 'Agenda'}`);
@@ -715,17 +895,27 @@ function baixarArquivoTelegramBase64_(fileId) {
   return Utilities.base64Encode(fileRes.getBlob().getBytes());
 }
 
-function classificarComGemini_(apiKey, texto, audioBase64, audioMime) {
+function interpretarComGemini_(apiKey, texto, audioBase64, audioMime) {
   const hoje = fmtDate_(new Date());
   const prompt = [
     `Você é o assistente pessoal do Mateus Cozer (contador e empresário em Florianópolis). Hoje é ${hoje}.`,
-    'Analise o texto ou áudio e retorne APENAS um JSON válido (sem markdown) no formato:',
-    '{"kind":"task|lead|event","title":"título curto e claro","front":"SR|Otimize|Sette|Reforma|Particular","assignee":"Comigo|Karen|Nicolas|Tiago|Elizandra|Kalleo|Anilton|Graciele|Cliente","type":"Tarefa|Follow-up|Entrega/prazo|Marcar reunião","priority":"1|2|3|4","due":"YYYY-MM-DD","startHour":14,"startMinute":0,"durationMin":60,"temp":"Quente|Morno|Frio","value":0,"notes":"resumo se houver"}',
+    'Analise o texto ou áudio (que pode conter 1 pergunta OU 1 ou várias demandas de uma vez) e retorne APENAS um JSON válido (sem markdown):',
+    '{',
+    '  "intent": "create" ou "query",',
+    '  "queryType": "hoje|cobrar|processos|equipe" (só quando intent="query"),',
+    '  "person": "nome da pessoa se queryType=equipe, senão vazio",',
+    '  "items": [',
+    '    {"kind":"task|process|lead|event","title":"título curto e claro","front":"SR|Otimize|Sette|Reforma|Particular","assignee":"Comigo|Karen|Nicolas|Tiago|Elizandra|Kalleo|Anilton|Graciele|Cliente","type":"Tarefa|Follow-up|Entrega/prazo|Marcar reunião|Processo","processModel":"Abertura|Onboarding|Alteração|Consultoria|Livre","priority":"1|2|3|4","due":"YYYY-MM-DD","startHour":14,"startMinute":0,"durationMin":60,"temp":"Quente|Morno|Frio","value":0,"notes":"contexto extra se houver"}',
+    '  ]',
+    '}',
     'Regras:',
-    '- Frentes: SR (contabilidade, Karen, Elizandra, Kalleo, Anilton, Graciele, Rafael), Otimize (Nicolas), Sette (tributária internacional, cripto, saída fiscal), Reforma (Tiago), Particular (pessoal).',
-    '- Prioridade: 1=Prazo legal/multa, 2=Cliente/receita, 3=Crescimento, 4=Resto.',
-    '- Use kind="event" somente se houver pedido claro de agendar compromisso com horário específico.',
-    '- Use kind="lead" se mencionar lead, prospect, orçamento ou proposta comercial.'
+    '- Se o Mateus estiver PERGUNTANDO algo sobre a agenda, cobranças, processos ou pendências de alguém da equipe, use intent="query".',
+    '- Se o Mateus mencionar várias tarefas/reuniões no mesmo áudio, coloque TODAS separadas dentro de items[].',
+    '- Use kind="process" quando for abertura de empresa, alteração/baixa contratual, troca de contador/onboarding ou consultoria longa para acompanhar etapas.',
+    '- Use kind="event" somente se pedir para marcar compromisso com horário específico.',
+    '- Use kind="lead" se mencionar lead, prospect, orçamento ou proposta comercial.',
+    '- Frentes: SR (Karen, Elizandra, Kalleo, Anilton, Graciele, Rafael), Otimize (Nicolas), Sette (internacional, cripto, saída fiscal), Reforma (Tiago), Particular (pessoal).',
+    '- Prioridade: 1=Prazo legal/multa, 2=Cliente/receita, 3=Crescimento, 4=Resto.'
   ].join('\n');
 
   const parts = [{ text: prompt }];
@@ -748,6 +938,19 @@ function classificarComGemini_(apiKey, texto, audioBase64, audioMime) {
   return JSON.parse(raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim());
 }
 
+function executarRespostaAssistente_(parsed, origem) {
+  if (parsed && parsed.intent === 'query') {
+    if (parsed.queryType === 'cobrar') return resumoCobrarTelegram_();
+    if (parsed.queryType === 'processos') return resumoProcessosTelegram_();
+    if (parsed.queryType === 'equipe') return resumoEquipeTelegram_(parsed.person || '');
+    return resumoHojeTelegram_();
+  }
+  const items = Array.isArray(parsed && parsed.items) ? parsed.items : (parsed && parsed.title ? [parsed] : []);
+  if (!items.length) return '🤔 Não identifiquei nenhuma tarefa, compromisso ou consulta nesse áudio/texto.';
+  const resumos = items.map(item => salvarItemClassificado_(item, origem));
+  return resumos.join('\n\n');
+}
+
 function salvarItemClassificado_(p, origem) {
   const front = ['SR', 'Otimize', 'Sette', 'Reforma', 'Particular'].indexOf(p.front) >= 0 ? p.front : 'Otimize';
   const due = /^\d{4}-\d{2}-\d{2}$/.test(String(p.due || '')) ? p.due : fmtDate_(new Date());
@@ -756,7 +959,7 @@ function salvarItemClassificado_(p, origem) {
     const startMin = Number(p.startHour) * 60 + Number(p.startMinute || 0);
     const dur = Number(p.durationMin || 60);
     criarEventoAgenda_({ date: due, startMin, durationMin: dur, title: p.title || 'Reunião', front, description: p.notes || '' }, origem);
-    return `📅 Agendado no Google Agenda!\n📌 ${p.title}\n🏢 ${front} · ${due} às ${String(p.startHour).padStart(2, '0')}:${String(p.startMinute || 0).padStart(2, '0')}`;
+    return `📅 Agendado no Google Agenda!\n📌 ${p.title}\n🏢 ${front} · ${fmtDateBRGs_(due)} às ${String(p.startHour).padStart(2, '0')}:${String(p.startMinute || 0).padStart(2, '0')}`;
   }
 
   if (p.kind === 'lead') {
@@ -766,10 +969,21 @@ function salvarItemClassificado_(p, origem) {
       temp: ['Quente', 'Morno', 'Frio'].indexOf(p.temp) >= 0 ? p.temp : 'Morno',
       stage: 'novo', value: Number(p.value || 0), unit: '/mês', nextDate: due, nextStep: p.notes || 'Qualificar lead'
     }, origem);
-    return `💼 Lead salvo no CRM (${r.id})!\n📌 ${p.title}\n🏢 ${front} · ${p.temp || 'Morno'} · Retorno ${due}`;
+    return `💼 Lead salvo no CRM (${r.id})!\n📌 ${p.title}\n🏢 ${front} · ${p.temp || 'Morno'} · Retorno ${fmtDateBRGs_(due)}`;
   }
 
   const assignee = p.assignee || 'Comigo';
+  if (p.kind === 'process' || p.type === 'Processo') {
+    const model = PROCESS_TEMPLATES_GS[p.processModel] ? p.processModel : 'Abertura';
+    const checklist = PROCESS_TEMPLATES_GS[model].map(t => ({ text: t, done: false }));
+    const r = criarDemanda_({
+      title: p.title || 'Novo Processo', front, type: 'Processo', processModel: model,
+      priority: '2', due: addDiasUteis_(due, 2), assignee, notes: p.notes || '',
+      checklist, stage: 'waiting'
+    }, origem);
+    return `📋 Processo criado (${r.id} · ${model})!\n📌 ${p.title}\n🏢 ${front} · 👤 ${assignee} · ${checklist.length} etapas prontas`;
+  }
+
   const r = criarDemanda_({
     title: p.title || 'Nova demanda', front,
     type: p.type || (assignee !== 'Comigo' ? 'Follow-up' : 'Tarefa'),
@@ -777,5 +991,5 @@ function salvarItemClassificado_(p, origem) {
     due, assignee, notes: p.notes || '',
     stage: (p.type === 'Follow-up' || assignee !== 'Comigo') ? 'waiting' : 'inbox'
   }, origem);
-  return `✅ Demanda criada (${r.id})!\n📌 ${p.title}\n🏢 ${front} · 👤 ${assignee} · 📅 ${due}`;
+  return `✅ Demanda criada (${r.id})!\n📌 ${p.title}\n🏢 ${front} · 👤 ${assignee} · 📅 ${fmtDateBRGs_(due)}`;
 }
