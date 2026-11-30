@@ -193,10 +193,10 @@ function listarAuditoria_(limit) {
 
 // ===================== DEMANDAS (TAREFAS) =====================
 
-function garantirColunaResponsavel_(sh) {
-  if (sh.getLastColumn() < 16 || !sh.getRange(1, 16).getValue()) {
-    sh.getRange(1, 16).setValue('Responsavel');
-  }
+function garantirColunasExtras_(sh) {
+  if (sh.getLastColumn() < 16 || !sh.getRange(1, 16).getValue()) sh.getRange(1, 16).setValue('Responsavel');
+  if (sh.getLastColumn() < 17 || !sh.getRange(1, 17).getValue()) sh.getRange(1, 17).setValue('Checklist_JSON');
+  if (sh.getLastColumn() < 18 || !sh.getRange(1, 18).getValue()) sh.getRange(1, 18).setValue('Processo_Modelo');
 }
 
 function listarDemandas_() {
@@ -226,7 +226,9 @@ function listarDemandas_() {
       contact: String(r[10] || ''),
       notes: String(r[12] || ''),
       assignee: String(r[15] || 'Comigo').trim() || 'Comigo',
-      comments: parseJsonSafe_(r[14])
+      comments: parseJsonSafe_(r[14]),
+      checklist: parseJsonSafe_(r[16]),
+      processModel: String(r[17] || '').trim()
     });
   }
   return out;
@@ -258,10 +260,12 @@ function prioLabel_(n) {
 
 function criarDemanda_(item, origem) {
   const sh = sheet_(CONFIG.SHEET_DEMANDAS);
-  garantirColunaResponsavel_(sh);
+  garantirColunasExtras_(sh);
   const id = nextId_(sh, 'DEM');
   const assignee = String(item.assignee || 'Comigo').trim() || 'Comigo';
-  const stage = item.stage || (item.type === 'Follow-up' || assignee !== 'Comigo' ? 'waiting' : 'inbox');
+  const checklist = Array.isArray(item.checklist) ? item.checklist : [];
+  const processModel = String(item.processModel || '').trim();
+  const stage = item.stage || (item.type === 'Processo' || item.type === 'Follow-up' || assignee !== 'Comigo' ? 'waiting' : 'inbox');
   const status = stage === 'done' ? 'Concluído' : 'Pendente';
   const comments = item.comments || [];
   sh.appendRow([
@@ -269,27 +273,32 @@ function criarDemanda_(item, origem) {
     item.front || 'Otimize', item.type || 'Tarefa', prioLabel_(item.priority),
     item.due || fmtDate_(new Date()), status, Number(item.cobrancas || 0), '',
     safeCell_(item.contact), origem, safeCell_(item.notes), stage,
-    JSON.stringify(comments), safeCell_(assignee)
+    JSON.stringify(comments), safeCell_(assignee),
+    JSON.stringify(checklist), safeCell_(processModel)
   ]);
-  log_('CRIADO', id, item.title, item.front, `Etapa: ${stage} | Resp: ${assignee} | Venc: ${item.due}`, origem);
+  log_('CRIADO', id, item.title, item.front, `Tipo: ${item.type || 'Tarefa'} | Resp: ${assignee} | Venc: ${item.due}`, origem);
   return { id };
 }
 
 function atualizarDemanda_(item, origem) {
   const sh = sheet_(CONFIG.SHEET_DEMANDAS);
-  garantirColunaResponsavel_(sh);
+  garantirColunasExtras_(sh);
   const row = findRow_(sh, item.id);
   if (row < 0) throw new Error('Demanda não encontrada: ' + item.id);
   const status = item.stage === 'done' ? 'Concluído' : 'Pendente';
+  const checklist = Array.isArray(item.checklist) ? item.checklist : [];
+  const processModel = String(item.processModel || '').trim();
   sh.getRange(row, 3, 1, 6).setValues([[
     safeCell_(item.title), item.front, item.type || 'Tarefa', prioLabel_(item.priority), item.due, status
   ]]);
   sh.getRange(row, 11).setValue(safeCell_(item.contact));
   sh.getRange(row, 13).setValue(safeCell_(item.notes));
-  sh.getRange(row, 14, 1, 3).setValues([[
+  sh.getRange(row, 14, 1, 5).setValues([[
     item.stage,
     JSON.stringify(item.comments || []),
-    safeCell_(item.assignee || 'Comigo') || 'Comigo'
+    safeCell_(item.assignee || 'Comigo') || 'Comigo',
+    JSON.stringify(checklist),
+    safeCell_(processModel)
   ]]);
   log_('EDITADO', item.id, item.title, item.front, `Etapa: ${item.stage} | Resp: ${item.assignee || 'Comigo'} | Venc: ${item.due}`, origem);
   return { id: item.id };
@@ -297,7 +306,7 @@ function atualizarDemanda_(item, origem) {
 
 function cobreiDemanda_(id, origem) {
   const sh = sheet_(CONFIG.SHEET_DEMANDAS);
-  garantirColunaResponsavel_(sh);
+  garantirColunasExtras_(sh);
   const row = findRow_(sh, id);
   if (row < 0) throw new Error('Demanda não encontrada: ' + id);
   const vals = sh.getRange(row, 1, 1, 16).getValues()[0];

@@ -488,14 +488,18 @@
       <div class="surf-1 rounded-2xl px-4 py-3 space-y-3" style="box-shadow: var(--card-shadow);">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-3">
-            <!-- Toggle inteligente: Quadro vs Fila de Cobrança -->
-            <div class="surf-2 p-0.5 rounded-xl inline-flex items-center text-xs font-semibold">
+            <!-- Toggle inteligente: Quadro vs Cobrar Hoje vs Processos -->
+            <div class="surf-2 p-0.5 rounded-xl inline-flex items-center text-xs font-semibold flex-wrap">
               <button id="btnViewKanban" class="px-3 py-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-1.5">
                 <i data-lucide="columns-4" class="w-3.5 h-3.5"></i><span>Quadro</span>
               </button>
               <button id="btnViewFollowups" class="px-3 py-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-1.5">
                 <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i><span>Cobrar Hoje</span>
                 <span id="taskFollowChip" class="font-num text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-600">0</span>
+              </button>
+              <button id="btnViewProcesses" class="px-3 py-1.5 rounded-lg cursor-pointer transition inline-flex items-center gap-1.5">
+                <i data-lucide="list-checks" class="w-3.5 h-3.5"></i><span>Processos</span>
+                <span id="taskProcessChip" class="font-num text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-blue-500/15 text-blue-500">0</span>
               </button>
             </div>
 
@@ -537,6 +541,26 @@
             <span id="followupFutureBadge" class="font-num px-2 py-0.5 rounded-full surf-2 tx-2">0</span>
           </summary>
           <div id="followupsFutureList" class="divide-y bd-sub mt-2"></div>
+        </details>
+      </div>
+
+      <!-- Visão 3: Processos & Acompanhamentos Longos (Aberturas, Alterações, Onboarding, Consultorias) -->
+      <div id="processesBoard" class="hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div id="processModelFilters" class="flex flex-wrap gap-1.5 text-xs"></div>
+          <button id="btnOpenNewProcess" class="btn-primary px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>Novo Processo</span>
+          </button>
+        </div>
+
+        <div id="processesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start"></div>
+
+        <details id="processesDoneWrap" class="surf-1 rounded-2xl px-4 py-3" style="box-shadow: var(--card-shadow);">
+          <summary class="text-xs font-semibold tx-3 cursor-pointer select-none flex items-center justify-between">
+            <span>Processos Concluídos</span>
+            <span id="processesDoneBadge" class="font-num px-2 py-0.5 rounded-full surf-2 tx-2">0</span>
+          </summary>
+          <div id="processesDoneList" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 mt-3"></div>
         </details>
       </div>
     </section>
@@ -621,6 +645,7 @@
             <option>Tarefa</option>
             <option>Entrega/prazo</option>
             <option>Marcar reunião</option>
+            <option>Processo</option>
           </select>
         </div>
         <div>
@@ -635,6 +660,17 @@
       <div class="text-xs">
         <label class="block font-semibold tx-2 mb-1">Observações</label>
         <textarea id="modalNotes" rows="2" placeholder="Contexto, detalhes ou link relevante..." class="inp w-full px-3 py-2 text-sm resize-y"></textarea>
+      </div>
+      <div id="modalChecklistSection" class="border-t bd-sub pt-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-[11px] font-bold uppercase tracking-wider tx-3">Checklist de Etapas</h4>
+          <span id="modalChecklistProgress" class="font-num text-[11px] font-semibold text-emerald-500"></span>
+        </div>
+        <div id="modalChecklistItems" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
+        <div class="flex gap-2">
+          <input id="newStepInput" type="text" placeholder="Adicionar nova etapa (ex: Emitir alvará)..." class="inp flex-1 px-3 py-1.5 text-xs">
+          <button type="button" id="addStepBtn" class="btn-ghost px-3 py-1.5 rounded-xl font-semibold text-xs cursor-pointer">+ Etapa</button>
+        </div>
       </div>
       <div class="flex flex-wrap items-center gap-2 pt-1">
         <button id="modalCobreiBtn" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 font-semibold text-xs cursor-pointer transition"></button>
@@ -811,6 +847,60 @@
       <div class="flex justify-end gap-2 pt-2">
         <button id="cancelNewTask" class="btn-ghost px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer">Cancelar</button>
         <button id="confirmNewTask" class="btn-primary px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer">Criar Demanda</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Novo Processo / Acompanhamento -->
+  <div id="newProcessModal" class="fixed inset-0 bg-black/55 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="modal-card rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl space-y-3.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold tx-1">Novo Processo / Acompanhamento</h3>
+          <p class="text-[11px] tx-3">Escolha um modelo pronto ou personalize as etapas abaixo</p>
+        </div>
+        <button id="closeNewProcess" class="tx-3 hover:opacity-80 text-xl font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+      <div id="npModelChips" class="flex flex-wrap gap-1.5 text-xs"></div>
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="block font-semibold tx-2 mb-1">Empresa / Cliente / Título do Processo</label>
+          <input id="npTitle" type="text" placeholder="Ex: Abertura Clínica Horizonte Ltda" class="inp w-full px-3 py-2 text-sm">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold tx-2 mb-1">Frente</label>
+            <select id="npFront" class="inp w-full px-2.5 py-2 text-sm">
+              <option value="SR">SR (Cinza)</option>
+              <option value="Otimize">Otimize (Verde)</option>
+              <option value="Sette">Sette (Laranja)</option>
+              <option value="Reforma">Reforma (Azul)</option>
+              <option value="Particular">Particular (Amarelo)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold tx-2 mb-1">Com quem está agora</label>
+            <select id="npAssignee" class="inp w-full px-2.5 py-2 text-sm"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold tx-2 mb-1">Próxima checagem</label>
+            <input id="npDue" type="date" class="inp font-num w-full px-2.5 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block font-semibold tx-2 mb-1">Contato / WhatsApp (opcional)</label>
+            <input id="npContact" type="text" placeholder="(48) 99999-0000" class="inp w-full px-2.5 py-2 text-sm">
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold tx-2 mb-1">Etapas do Checklist (1 por linha — pode editar à vontade)</label>
+          <textarea id="npSteps" rows="6" class="inp w-full px-3 py-2 text-xs leading-relaxed"></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="cancelNewProcess" class="btn-ghost px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer">Cancelar</button>
+        <button id="confirmNewProcess" class="btn-primary px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer">Criar Processo</button>
       </div>
     </div>
   </div>
@@ -1046,16 +1136,79 @@ const ASSIGNEES = [
   { id: 'Cliente',   label: '🏢 Cliente' }
 ];
 
+const PROCESS_TEMPLATES = {
+  Abertura: {
+    label: '🏢 Abertura',
+    steps: [
+      'Documentos enviados / recebidos',
+      'Viabilidade e Contrato Social',
+      'Protocolo Junta / CNPJ / IE / Alvará',
+      'Certificado Digital e Regime Tributário',
+      'Cadastro completo no sistema contábil',
+      'Boas-vindas e 1º fechamento conferido'
+    ]
+  },
+  Onboarding: {
+    label: '🔄 Troca / Onboarding',
+    steps: [
+      'Contrato assinado e procuração e-CAC',
+      'Docs e balancete do contador anterior',
+      'Cadastro da empresa e equipe no sistema',
+      'Reunião de alinhamento com o cliente',
+      '1º mês conferido e rodando liso'
+    ]
+  },
+  'Alteração': {
+    label: '📝 Alteração / Baixa',
+    steps: [
+      'Documentos e definições recebidos',
+      'Minuta aprovada e assinada',
+      'Protocolo Junta Comercial',
+      'Atualização RFB / Prefeitura / Órgãos',
+      'Atualizado no sistema e confirmado com cliente'
+    ]
+  },
+  Consultoria: {
+    label: '💡 Consultoria',
+    steps: [
+      'Levantamento de documentos e dados',
+      'Diagnóstico, estudo e cálculos',
+      'Reunião de apresentação / entrega',
+      'Protocolos e execução das ações',
+      'Acompanhamento final e encerrado'
+    ]
+  },
+  Livre: {
+    label: '✨ Livre',
+    steps: [
+      'Etapa 1 — Início / Documentos',
+      'Etapa 2 — Em andamento',
+      'Etapa 3 — Conferência final'
+    ]
+  }
+};
+
+function isProcessCard(c) {
+  return c && (c.type === 'Processo' || (Array.isArray(c.checklist) && c.checklist.length > 0));
+}
+
+function getNextStepText(c) {
+  const list = Array.isArray(c.checklist) ? c.checklist : [];
+  const next = list.find(s => !s.done);
+  return next ? next.text : '';
+}
+
 function assigneeLabel(id) {
   const f = ASSIGNEES.find(a => a.id === (id || 'Comigo'));
   return f ? (f.id === 'Comigo' || f.id === 'Cliente' ? f.label : `👤 ${f.label}`) : `👤 ${id}`;
 }
 
-function openWhatsAppCharge(contact, title, assignee) {
+function openWhatsAppCharge(contact, title, assignee, nextStep) {
   const digits = String(contact || '').replace(/\D/g, '');
   const phone = digits.length >= 10 ? (digits.startsWith('55') ? digits : '55' + digits) : '';
   const saudacao = assignee && assignee !== 'Comigo' && assignee !== 'Cliente' ? `Oi ${assignee}, tudo bem?` : 'Oi, tudo bem?';
-  const msg = `${saudacao} Passando para acompanhar: ${title}`;
+  const stepPart = nextStep ? ` (etapa pendente: ${nextStep})` : '';
+  const msg = `${saudacao} Passando para acompanhar: ${title}${stepPart}`;
   const url = phone
     ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
     : `https://wa.me/?text=${encodeURIComponent(msg)}`;
@@ -1064,7 +1217,9 @@ function openWhatsAppCharge(contact, title, assignee) {
 
 const STATE = {
   activeTab: 'agenda',
-  taskSubMode: 'kanban', // 'kanban' | 'followups'
+  taskSubMode: 'kanban', // 'kanban' | 'followups' | 'processes'
+  processModelFilter: 'ALL',
+  selectedNewProcessModel: 'Abertura',
   calMode: 'semana',
   weekOffset: 0,
   frontFilter: 'ALL',
@@ -1197,6 +1352,7 @@ function populateAssigneeSelects() {
   const opts = ASSIGNEES.map(a => `<option value="${a.id}">${assigneeLabel(a.id)}</option>`).join('');
   document.getElementById('modalAssignee').innerHTML = opts;
   document.getElementById('ntAssignee').innerHTML = opts;
+  document.getElementById('npAssignee').innerHTML = opts;
 }
 
 function loadSavedConfig() {
@@ -1206,6 +1362,7 @@ function loadSavedConfig() {
   } catch (_) {}
   const today = getTodayISO();
   document.getElementById('ntDue').value = today;
+  document.getElementById('npDue').value = addDaysUtil(today, 2);
   document.getElementById('nlNextDate').value = today;
   document.getElementById('slotDate').value = today;
 }
@@ -1333,7 +1490,11 @@ function renderTabs() {
   ['agenda', 'tarefas', 'crm'].forEach(t => {
     document.getElementById('tab-' + t).classList.toggle('hidden', STATE.activeTab !== t);
   });
-  const labelMap = { agenda: 'Agendar', tarefas: 'Nova Demanda', crm: 'Novo Lead' };
+  const labelMap = {
+    agenda: 'Agendar',
+    tarefas: STATE.taskSubMode === 'processes' ? 'Novo Processo' : 'Nova Demanda',
+    crm: 'Novo Lead'
+  };
   document.getElementById('btnPrimaryLabel').textContent = labelMap[STATE.activeTab] || 'Novo';
   requestAnimationFrame(updateNavPill);
 }
@@ -1439,13 +1600,23 @@ function renderCalendar() {
 function getDueFollowups() {
   const today = getTodayISO();
   const taskFollows = STATE.cards
-    .filter(c => c.stage !== 'done' && (c.type === 'Follow-up' || c.stage === 'waiting' || (c.assignee && c.assignee !== 'Comigo')))
-    .map(c => ({
-      kind: 'task', id: c.id, title: c.title, front: c.front,
-      date: c.due || today, cobrancas: c.cobrancas || 0,
-      assignee: c.assignee || 'Comigo', contact: c.contact || '',
-      tag: c.assignee && c.assignee !== 'Comigo' ? `Solic. ${c.assignee}` : 'Operacional'
-    }));
+    .filter(c => c.stage !== 'done' && (isProcessCard(c) || c.type === 'Follow-up' || c.stage === 'waiting' || (c.assignee && c.assignee !== 'Comigo')))
+    .map(c => {
+      const proc = isProcessCard(c);
+      const list = Array.isArray(c.checklist) ? c.checklist : [];
+      const doneN = list.filter(s => s.done).length;
+      const nextStep = getNextStepText(c);
+      const baseTag = proc
+        ? `Processo ${doneN}/${list.length}${c.assignee && c.assignee !== 'Comigo' ? ' · ' + c.assignee : ''}`
+        : (c.assignee && c.assignee !== 'Comigo' ? `Solic. ${c.assignee}` : 'Operacional');
+      return {
+        kind: 'task', id: c.id, title: c.title, front: c.front,
+        date: c.due || today, cobrancas: c.cobrancas || 0,
+        assignee: c.assignee || 'Comigo', contact: c.contact || '',
+        nextStep,
+        tag: baseTag
+      };
+    });
 
   const crmFollows = STATE.leads
     .filter(l => l.stage !== 'fechado' && l.stage !== 'perdido' && (l.stage === 'proposta' || (l.nextDate && l.nextDate <= today)))
@@ -1473,7 +1644,7 @@ function getDueFollowups() {
 
 function renderTop3() {
   const today = getTodayISO();
-  const actionable = STATE.cards.filter(c => c.stage !== 'done' && c.stage !== 'waiting' && (!c.assignee || c.assignee === 'Comigo'));
+  const actionable = STATE.cards.filter(c => !isProcessCard(c) && c.stage !== 'done' && c.stage !== 'waiting' && (!c.assignee || c.assignee === 'Comigo'));
   const lateCount = STATE.cards.filter(c => isLate(c.due, c.stage === 'done')).length;
   const latePill = document.getElementById('lateCountPill');
   if (lateCount > 0) {
@@ -1554,33 +1725,42 @@ function renderTasksSection() {
   const today = getTodayISO();
   const { totalDueCount, dueNow, future } = getDueFollowups();
 
-  // Badges de cobrança no topo e no seletor interno
+  // Badges no topo e no seletor interno
+  const activeProcesses = STATE.cards.filter(c => isProcessCard(c) && c.stage !== 'done');
   const navBadge = document.getElementById('navFollowBadge');
   navBadge.textContent = totalDueCount;
   navBadge.classList.toggle('hidden', totalDueCount === 0);
   document.getElementById('taskFollowChip').textContent = totalDueCount;
+  document.getElementById('taskProcessChip').textContent = activeProcesses.length;
 
-  // Toggle visual Quadro vs Cobrar Hoje
+  // Toggle visual Quadro vs Cobrar Hoje vs Processos
   const activeSub = 'px-3 py-1.5 rounded-lg surf-1 tx-1 shadow-sm cursor-pointer transition inline-flex items-center gap-1.5';
   const idleSub = 'px-3 py-1.5 rounded-lg tx-2 hover:opacity-80 cursor-pointer transition inline-flex items-center gap-1.5';
   document.getElementById('btnViewKanban').className = STATE.taskSubMode === 'kanban' ? activeSub : idleSub;
   document.getElementById('btnViewFollowups').className = STATE.taskSubMode === 'followups' ? activeSub : idleSub;
+  document.getElementById('btnViewProcesses').className = STATE.taskSubMode === 'processes' ? activeSub : idleSub;
 
   document.getElementById('trelloBoard').classList.toggle('hidden', STATE.taskSubMode !== 'kanban');
   document.getElementById('integratedFollowupBox').classList.toggle('hidden', STATE.taskSubMode !== 'followups');
+  document.getElementById('processesBoard').classList.toggle('hidden', STATE.taskSubMode !== 'processes');
 
-  // Progresso da Semana
+  if (STATE.activeTab === 'tarefas') {
+    document.getElementById('btnPrimaryLabel').textContent = STATE.taskSubMode === 'processes' ? 'Novo Processo' : 'Nova Demanda';
+  }
+
+  // Progresso da Semana (tarefas do quadro)
+  const dailyCards = STATE.cards.filter(c => !isProcessCard(c));
   const isRecentDone = (c) => c.stage === 'done' && (!c.due || daysBetween(c.due, today) <= 7);
-  const openCount = STATE.cards.filter(c => c.stage !== 'done').length;
-  const recentDoneCount = STATE.cards.filter(isRecentDone).length;
+  const openCount = dailyCards.filter(c => c.stage !== 'done').length;
+  const recentDoneCount = dailyCards.filter(isRecentDone).length;
   const denom = openCount + recentDoneCount;
   const pct = denom ? Math.round((recentDoneCount / denom) * 100) : 0;
   document.getElementById('taskProgressBar').style.width = pct + '%';
   document.getElementById('taskProgressText').textContent = `${pct}%`;
 
-  // Render Kanban
+  // Render Kanban (somente tarefas do dia a dia — sem poluir com processos longos)
   document.getElementById('trelloBoard').innerHTML = STAGES.map(st => {
-    let list = STATE.cards
+    let list = dailyCards
       .filter(c =>
         c.stage === st.id &&
         (STATE.frontFilter === 'ALL' || c.front === STATE.frontFilter) &&
@@ -1675,6 +1855,106 @@ function renderTasksSection() {
   document.getElementById('followupsFutureList').innerHTML = future.length
     ? future.map(renderRow).join('')
     : '<p class="text-xs tx-3 py-3">Nenhum follow-up futuro agendado.</p>';
+
+  renderProcessesView();
+}
+
+function renderProcessesView() {
+  const allProcs = STATE.cards.filter(isProcessCard);
+  const models = ['ALL', 'Abertura', 'Onboarding', 'Alteração', 'Consultoria', 'Livre'];
+  document.getElementById('processModelFilters').innerHTML = models.map(m => {
+    const active = STATE.processModelFilter === m;
+    const label = m === 'ALL' ? 'Todos modelos' : (PROCESS_TEMPLATES[m] ? PROCESS_TEMPLATES[m].label : m);
+    return `<button data-proc-model="${m}" data-active="${active}" class="chip px-3 py-1 rounded-full font-semibold cursor-pointer">${label}</button>`;
+  }).join('');
+
+  const matchProc = (c) =>
+    (STATE.frontFilter === 'ALL' || c.front === STATE.frontFilter) &&
+    (STATE.assigneeFilter === 'ALL' || (c.assignee || 'Comigo') === STATE.assigneeFilter) &&
+    (STATE.processModelFilter === 'ALL' || (c.processModel || 'Livre') === STATE.processModelFilter) &&
+    matchesSearch([c.title, c.front, c.assignee, c.contact, c.notes, c.processModel, ...(Array.isArray(c.checklist) ? c.checklist.map(s => s.text) : [])]);
+
+  const activeList = allProcs
+    .filter(c => c.stage !== 'done' && matchProc(c))
+    .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')));
+  const doneList = allProcs.filter(c => c.stage === 'done' && matchProc(c));
+
+  document.getElementById('processesGrid').innerHTML = activeList.length
+    ? activeList.map((c, idx) => {
+      const steps = Array.isArray(c.checklist) ? c.checklist : [];
+      const doneN = steps.filter(s => s.done).length;
+      const totalN = steps.length;
+      const pct = totalN ? Math.round((doneN / totalN) * 100) : 0;
+      const allDone = totalN > 0 && doneN === totalN;
+      const late = isLate(c.due, false);
+      const resp = c.assignee || 'Comigo';
+      const nextStep = getNextStepText(c);
+      const modelTag = c.processModel || 'Processo';
+      return `
+        <article style="--i:${idx}" class="cascade-item k-card card-${c.front} ${late ? 'is-late' : ''} space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="badge-${c.front} text-[10px] font-bold px-2 py-0.5 rounded-full">${(FRONTS[c.front] || FRONTS.SR).label}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-500/12 text-blue-500">${esc(modelTag)}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full surf-2 tx-2">${esc(assigneeLabel(resp))}</span>
+            </div>
+            <span class="font-num text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 ${late ? 'text-red-500' : 'tx-3'}">
+              ${late ? '<span class="w-1.5 h-1.5 rounded-full bg-red-500 pulse-dot"></span>' : ''}${fmtDateBR(c.due)}
+            </span>
+          </div>
+
+          <div data-open="${c.id}" class="cursor-pointer">
+            <h4 class="text-sm font-bold tx-1 leading-snug">${esc(c.title)}</h4>
+            <div class="mt-2 flex items-center gap-2.5">
+              <div class="flex-1 h-2 surf-2 rounded-full overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500 ${allDone ? 'bg-emerald-500' : 'bg-blue-500'}" style="width:${pct}%"></div>
+              </div>
+              <span class="font-num text-[11px] font-bold ${allDone ? 'text-emerald-500' : 'tx-2'}">${doneN}/${totalN} · ${pct}%</span>
+            </div>
+            ${nextStep ? `<div class="mt-2 text-[11px] tx-2 surf-2 rounded-lg px-2.5 py-1.5 truncate"><strong class="tx-1">▶ Próximo:</strong> ${esc(nextStep)}</div>` : ''}
+          </div>
+
+          <!-- Checklist clicável direto no cartão -->
+          <div class="space-y-1.5 pt-1 max-h-48 overflow-y-auto pr-0.5">
+            ${steps.map((st, sIdx) => `
+              <label data-toggle-step="${c.id}" data-step-idx="${sIdx}" class="flex items-start gap-2 text-xs cursor-pointer group select-none py-0.5">
+                <input type="checkbox" ${st.done ? 'checked' : ''} class="mt-0.5 rounded accent-emerald-500 cursor-pointer pointer-events-none">
+                <span class="${st.done ? 'line-through tx-3' : 'tx-1 group-hover:opacity-80'} leading-snug">${esc(st.text)}</span>
+              </label>
+            `).join('')}
+          </div>
+
+          <div class="pt-2.5 border-t bd-sub flex items-center justify-between gap-1.5">
+            ${allDone
+              ? `<button data-finish-proc="${c.id}" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition">✓ Finalizar Processo</button>`
+              : `<div class="flex items-center gap-1.5">
+                  <button data-wa-task="${c.id}" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 text-[11px] font-semibold cursor-pointer transition">WhatsApp</button>
+                  <button data-cobrei="${c.id}" class="font-num px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 text-[11px] font-semibold cursor-pointer transition">Cobrei · ${c.cobrancas || 0}x</button>
+                </div>`
+            }
+            <button data-open="${c.id}" class="text-[11px] font-semibold tx-3 hover:opacity-80 cursor-pointer">Editar</button>
+          </div>
+        </article>
+      `;
+    }).join('')
+    : `<div class="md:col-span-2 xl:col-span-3 surf-1 rounded-2xl p-8 text-center space-y-2.5" style="box-shadow: var(--card-shadow);">
+        <div class="text-sm font-bold tx-1">Nenhum processo em andamento ainda</div>
+        <p class="text-xs tx-2 max-w-md mx-auto">Cadastre suas aberturas de empresa, alterações contratuais, trocas de contador e consultorias para acompanhar cada etapa sem poluir suas tarefas diárias.</p>
+        <button onclick="openNewProcessModal()" class="btn-primary px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer mt-1">+ Cadastrar Primeiro Processo</button>
+      </div>`;
+
+  document.getElementById('processesDoneBadge').textContent = doneList.length;
+  document.getElementById('processesDoneList').innerHTML = doneList.length
+    ? doneList.map(c => `
+      <div data-open="${c.id}" class="p-3 rounded-xl border bd-sub hover:opacity-85 cursor-pointer flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-semibold tx-1 truncate">✓ ${esc(c.title)}</div>
+          <div class="font-num text-[11px] tx-3">${esc(c.front)} · ${esc(c.processModel || 'Processo')}</div>
+        </div>
+        <span class="text-[11px] font-semibold tx-2">Abrir</span>
+      </div>
+    `).join('')
+    : '<p class="text-xs tx-3">Nenhum processo concluído ainda.</p>';
 }
 
 function renderCRM() {
@@ -1909,19 +2189,57 @@ function createOnboardingFromLead(leadId) {
   const lead = STATE.leads.find(l => l.id === leadId);
   if (!lead) return;
   const item = {
-    title: `Onboarding novo cliente: ${lead.name}`,
-    front: lead.front, type: 'Entrega/prazo', priority: '2',
-    due: addDaysUtil(getTodayISO(), 1), stage: 'todo', cobrancas: 0,
+    title: `Onboarding: ${lead.name}`,
+    front: lead.front, type: 'Processo', processModel: 'Onboarding', priority: '2',
+    due: addDaysUtil(getTodayISO(), 1), stage: 'waiting', cobrancas: 0,
     assignee: 'Comigo',
     contact: lead.contact || '',
     notes: `Gerado do CRM (${lead.id}) · Valor: ${fmtMoney(lead.value)}${lead.unit || ''}`,
+    checklist: PROCESS_TEMPLATES.Onboarding.steps.map(t => ({ text: t, done: false })),
     comments: []
   };
   STATE.activeTab = 'tarefas';
-  STATE.taskSubMode = 'kanban';
-  renderTabs();
-  showToast(`Criando onboarding de ${lead.name}...`);
+  STATE.taskSubMode = 'processes';
+  renderAll();
+  showToast(`Processo de Onboarding criado para ${lead.name}!`);
   pushToGoogle({ action: 'add_task', item, origem: 'CRM' }, 'onboard:' + leadId);
+}
+
+function renderNewProcessModelChips() {
+  const keys = Object.keys(PROCESS_TEMPLATES);
+  document.getElementById('npModelChips').innerHTML = keys.map(k => {
+    const active = STATE.selectedNewProcessModel === k;
+    return `<button type="button" data-select-np-model="${k}" data-active="${active}" class="chip px-3 py-1.5 rounded-full font-semibold cursor-pointer">${PROCESS_TEMPLATES[k].label}</button>`;
+  }).join('');
+}
+
+function openNewProcessModal(modelKey) {
+  STATE.selectedNewProcessModel = modelKey || 'Abertura';
+  renderNewProcessModelChips();
+  document.getElementById('npTitle').value = '';
+  document.getElementById('npContact').value = '';
+  document.getElementById('npDue').value = addDaysUtil(getTodayISO(), 2);
+  document.getElementById('npSteps').value = PROCESS_TEMPLATES[STATE.selectedNewProcessModel].steps.join('\n');
+  const m = document.getElementById('newProcessModal');
+  m.classList.remove('hidden'); m.classList.add('flex');
+  setTimeout(() => document.getElementById('npTitle').focus(), 60);
+}
+
+function renderModalChecklist(card) {
+  const steps = Array.isArray(card.checklist) ? card.checklist : [];
+  const doneN = steps.filter(s => s.done).length;
+  document.getElementById('modalChecklistProgress').textContent = steps.length ? `${doneN}/${steps.length}` : '';
+  document.getElementById('modalChecklistItems').innerHTML = steps.length
+    ? steps.map((st, idx) => `
+      <div class="flex items-center justify-between gap-2 surf-2 rounded-xl px-2.5 py-1.5 text-xs">
+        <label data-modal-toggle-step="${idx}" class="flex items-center gap-2 flex-1 cursor-pointer select-none">
+          <input type="checkbox" ${st.done ? 'checked' : ''} class="accent-emerald-500 pointer-events-none">
+          <span class="${st.done ? 'line-through tx-3' : 'tx-1'}">${esc(st.text)}</span>
+        </label>
+        <button type="button" data-modal-del-step="${idx}" class="tx-3 hover:text-red-500 font-bold px-1 cursor-pointer" title="Remover etapa">&times;</button>
+      </div>
+    `).join('')
+    : '<p class="text-[11px] tx-3">Sem etapas cadastradas. Adicione abaixo se quiser acompanhar como checklist.</p>';
 }
 
 function openSlotModal(dateIso, startMin) {
@@ -1977,6 +2295,7 @@ function openCardModal(id) {
   document.getElementById('modalContact').value = card.contact || '';
   document.getElementById('modalNotes').value = card.notes || '';
   document.getElementById('modalCobreiBtn').textContent = `Cobrei (+2d) · ${card.cobrancas || 0}x`;
+  renderModalChecklist(card);
   const cms = Array.isArray(card.comments) ? card.comments : [];
   document.getElementById('modalComments').innerHTML = cms.length
     ? cms.map(cm => `<div class="surf-2 rounded-xl px-3 py-2 text-xs"><div class="font-num text-[10px] font-semibold tx-3 mb-0.5">${esc(cm.at)}</div><div class="tx-1">${esc(cm.text)}</div></div>`).join('')
@@ -2034,10 +2353,76 @@ document.addEventListener('click', (e) => {
   const slotBtn = e.target.closest('[data-slot-date]');
   if (slotBtn) { openSlotModal(slotBtn.dataset.slotDate, Number(slotBtn.dataset.slotHour) * 60); return; }
 
+  const toggleStep = e.target.closest('[data-toggle-step]');
+  if (toggleStep) {
+    e.preventDefault();
+    const card = STATE.cards.find(c => c.id === toggleStep.dataset.toggleStep);
+    const idx = Number(toggleStep.dataset.stepIdx);
+    if (card && Array.isArray(card.checklist) && card.checklist[idx]) {
+      card.checklist[idx].done = !card.checklist[idx].done;
+      const allDone = card.checklist.length > 0 && card.checklist.every(s => s.done);
+      renderAll();
+      if (allDone) { celebrate(); showToast(`Todas as etapas concluídas em "${card.title}"!`); }
+      pushToGoogle({ action: 'update_task', item: card }, 'step:' + card.id);
+    }
+    return;
+  }
+
+  const finishProc = e.target.closest('[data-finish-proc]');
+  if (finishProc) {
+    const card = STATE.cards.find(c => c.id === finishProc.dataset.finishProc);
+    if (card) {
+      card.stage = 'done';
+      celebrate();
+      renderAll();
+      showToast(`Processo "${card.title}" finalizado!`);
+      pushToGoogle({ action: 'update_task', item: card }, 'fin:' + card.id);
+    }
+    return;
+  }
+
+  const procModelBtn = e.target.closest('[data-proc-model]');
+  if (procModelBtn) { STATE.processModelFilter = procModelBtn.dataset.procModel; renderProcessesView(); return; }
+
+  const npModelBtn = e.target.closest('[data-select-np-model]');
+  if (npModelBtn) {
+    STATE.selectedNewProcessModel = npModelBtn.dataset.selectNpModel;
+    renderNewProcessModelChips();
+    document.getElementById('npSteps').value = PROCESS_TEMPLATES[STATE.selectedNewProcessModel].steps.join('\n');
+    return;
+  }
+
+  const modalToggleStep = e.target.closest('[data-modal-toggle-step]');
+  if (modalToggleStep) {
+    e.preventDefault();
+    const card = STATE.cards.find(c => c.id === STATE.activeCardId);
+    const idx = Number(modalToggleStep.dataset.modalToggleStep);
+    if (card && Array.isArray(card.checklist) && card.checklist[idx]) {
+      card.checklist[idx].done = !card.checklist[idx].done;
+      renderModalChecklist(card);
+      renderAll();
+      pushToGoogle({ action: 'update_task', item: card }, 'step:' + card.id);
+    }
+    return;
+  }
+
+  const modalDelStep = e.target.closest('[data-modal-del-step]');
+  if (modalDelStep) {
+    const card = STATE.cards.find(c => c.id === STATE.activeCardId);
+    const idx = Number(modalDelStep.dataset.modalDelStep);
+    if (card && Array.isArray(card.checklist)) {
+      card.checklist.splice(idx, 1);
+      renderModalChecklist(card);
+      renderAll();
+      pushToGoogle({ action: 'update_task', item: card }, 'step:' + card.id);
+    }
+    return;
+  }
+
   const waTask = e.target.closest('[data-wa-task]');
   if (waTask) {
     const c = STATE.cards.find(x => x.id === waTask.dataset.waTask);
-    if (c) { openWhatsAppCharge(c.contact, c.title, c.assignee); handleCobreiTask(c.id); }
+    if (c) { openWhatsAppCharge(c.contact, c.title, c.assignee, getNextStepText(c)); handleCobreiTask(c.id); }
     return;
   }
 
@@ -2087,6 +2472,56 @@ document.addEventListener('click', (e) => {
 
 document.getElementById('btnViewKanban').addEventListener('click', () => { STATE.taskSubMode = 'kanban'; renderTasksSection(); bindDragAndDrop(); });
 document.getElementById('btnViewFollowups').addEventListener('click', () => { STATE.taskSubMode = 'followups'; renderTasksSection(); });
+document.getElementById('btnViewProcesses').addEventListener('click', () => { STATE.taskSubMode = 'processes'; renderTasksSection(); });
+document.getElementById('btnOpenNewProcess').addEventListener('click', () => openNewProcessModal('Abertura'));
+
+document.getElementById('addStepBtn').addEventListener('click', () => {
+  const card = STATE.cards.find(c => c.id === STATE.activeCardId);
+  const inp = document.getElementById('newStepInput');
+  if (!card || !inp.value.trim()) return;
+  card.checklist = Array.isArray(card.checklist) ? card.checklist : [];
+  card.checklist.push({ text: inp.value.trim(), done: false });
+  inp.value = '';
+  renderModalChecklist(card);
+  renderAll();
+  pushToGoogle({ action: 'update_task', item: card }, 'step:' + card.id);
+});
+document.getElementById('newStepInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); document.getElementById('addStepBtn').click(); }
+});
+
+const closeNP = () => { document.getElementById('newProcessModal').classList.add('hidden'); document.getElementById('newProcessModal').classList.remove('flex'); };
+document.getElementById('closeNewProcess').addEventListener('click', closeNP);
+document.getElementById('cancelNewProcess').addEventListener('click', closeNP);
+document.getElementById('confirmNewProcess').addEventListener('click', () => {
+  const title = document.getElementById('npTitle').value.trim();
+  if (!title) { showToast('Informe o nome da empresa ou processo.'); return; }
+  const steps = document.getElementById('npSteps').value
+    .split('\n').map(s => s.trim()).filter(Boolean)
+    .map(t => ({ text: t, done: false }));
+  const item = {
+    title,
+    front: document.getElementById('npFront').value,
+    type: 'Processo',
+    processModel: STATE.selectedNewProcessModel || 'Livre',
+    priority: '2',
+    due: document.getElementById('npDue').value || addDaysUtil(getTodayISO(), 2),
+    assignee: document.getElementById('npAssignee').value || 'Comigo',
+    contact: document.getElementById('npContact').value.trim(),
+    notes: '',
+    checklist: steps,
+    stage: 'waiting',
+    cobrancas: 0,
+    comments: []
+  };
+  closeNP();
+  STATE.activeTab = 'tarefas';
+  STATE.taskSubMode = 'processes';
+  STATE.cards.unshift({ ...item, id: 'TMP-' + Date.now() });
+  renderAll();
+  showToast(`Processo "${title}" criado!`);
+  pushToGoogle({ action: 'add_task', item });
+});
 document.getElementById('btnSyncNow').addEventListener('click', () => syncFromGoogle(false));
 document.getElementById('calBtnDia').addEventListener('click', () => { STATE.calMode = 'dia'; renderCalendar(); });
 document.getElementById('calBtnSemana').addEventListener('click', () => { STATE.calMode = 'semana'; renderCalendar(); });
@@ -2214,6 +2649,10 @@ document.getElementById('btnPrimaryAdd').addEventListener('click', () => {
     openSlotModal(getTodayISO(), nowH * 60);
     return;
   }
+  if (STATE.activeTab === 'tarefas' && STATE.taskSubMode === 'processes') {
+    openNewProcessModal('Abertura');
+    return;
+  }
   const m = document.getElementById(STATE.activeTab === 'crm' ? 'newLeadModal' : 'newTaskModal');
   m.classList.remove('hidden'); m.classList.add('flex');
 });
@@ -2334,7 +2773,7 @@ document.getElementById('globalSearchInput').addEventListener('input', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    [closeCard, closeLead, closeNT, closeNL, closeSlot, closeEv, closeConn, closeAudit].forEach(fn => fn());
+    [closeCard, closeLead, closeNT, closeNP, closeNL, closeSlot, closeEv, closeConn, closeAudit].forEach(fn => fn());
     return;
   }
   const tag = (document.activeElement && document.activeElement.tagName) || '';
