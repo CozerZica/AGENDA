@@ -25,61 +25,63 @@
 </script>
 <style>
   :root {
-    --bg-canvas: #F4F4F0;
-    --bg-ambient: radial-gradient(ellipse 80% 45% at 50% -12%, rgba(15, 23, 42, 0.055), transparent 70%);
+    --bg-canvas: #F7F7F5;
+    --bg-ambient: radial-gradient(ellipse 80% 42% at 50% -14%, rgba(15, 23, 42, 0.045), transparent 72%);
     --surface-1: #FFFFFF;
-    --surface-2: #EAEAE4;
-    --surface-3: #F8F8F5;
-    --surface-glass: rgba(255, 255, 255, 0.80);
-    --border-subtle: rgba(15, 23, 42, 0.075);
-    --border-strong: rgba(15, 23, 42, 0.16);
-    --text-1: #0F172A;
-    --text-2: #475569;
-    --text-3: #8692A6;
-    --accent-bg: #0F172A;
+    --surface-2: #F0F0EC;
+    --surface-3: #F8F8F6;
+    --surface-glass: rgba(255, 255, 255, 0.84);
+    --border-subtle: rgba(15, 23, 42, 0.08);
+    --border-strong: rgba(15, 23, 42, 0.17);
+    --text-1: #0E1117;
+    --text-2: #525B6B;
+    --text-3: #8B95A5;
+    --accent-bg: #111318;
     --accent-fg: #FFFFFF;
     --pill-indicator: #FFFFFF;
-    --pill-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.06);
-    --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 0 0 1px rgba(15, 23, 42, 0.06);
-    --card-shadow-hover: 0 14px 28px -10px rgba(15, 23, 42, 0.13), 0 0 0 1px rgba(15, 23, 42, 0.12);
-    --grid-line: rgba(15, 23, 42, 0.055);
-    --today-col: rgba(16, 185, 129, 0.055);
+    --pill-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.06);
+    --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 0 0 1px rgba(15, 23, 42, 0.07);
+    --card-shadow-hover: 0 12px 24px -10px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.14);
+    --grid-line: rgba(15, 23, 42, 0.065);
+    --grid-half: rgba(15, 23, 42, 0.035);
+    --today-col: rgba(16, 185, 129, 0.045);
 
-    --c-sr: #64748B;       --bg-sr: rgba(100, 116, 139, 0.12); --tx-sr: #334155;
-    --c-otimize: #16A34A;  --bg-otimize: rgba(22, 163, 74, 0.12);  --tx-otimize: #15803D;
-    --c-sette: #EA580C;    --bg-sette: rgba(234, 88, 12, 0.12);    --tx-sette: #C2410C;
-    --c-reforma: #2563EB;  --bg-reforma: rgba(37, 99, 235, 0.12);  --tx-reforma: #1D4ED8;
-    --c-part: #CA8A04;     --bg-part: rgba(202, 138, 4, 0.14);     --tx-part: #A16207;
-    --c-feriado: #9333EA;  --bg-feriado: rgba(147, 51, 234, 0.12); --tx-feriado: #7E22CE;
+    --c-sr: #64748B;       --bg-sr: rgba(100, 116, 139, 0.11); --tx-sr: #334155;
+    --c-otimize: #16A34A;  --bg-otimize: rgba(22, 163, 74, 0.11);  --tx-otimize: #15803D;
+    --c-sette: #EA580C;    --bg-sette: rgba(234, 88, 12, 0.11);    --tx-sette: #C2410C;
+    --c-reforma: #2563EB;  --bg-reforma: rgba(37, 99, 235, 0.11);  --tx-reforma: #1D4ED8;
+    --c-part: #CA8A04;     --bg-part: rgba(202, 138, 4, 0.13);     --tx-part: #A16207;
+    --c-feriado: #9333EA;  --bg-feriado: rgba(147, 51, 234, 0.11); --tx-feriado: #7E22CE;
   }
 
   [data-theme="dark"] {
-    --bg-canvas: #0A0C10;
-    --bg-ambient: radial-gradient(ellipse 75% 42% at 50% -10%, rgba(56, 189, 248, 0.08), transparent 70%);
-    --surface-1: #13161D;
-    --surface-2: #0E1016;
-    --surface-3: #191D26;
-    --surface-glass: rgba(15, 18, 25, 0.82);
-    --border-subtle: rgba(255, 255, 255, 0.07);
-    --border-strong: rgba(255, 255, 255, 0.15);
-    --text-1: #F1F5F9;
-    --text-2: #94A3B8;
-    --text-3: #64748B;
-    --accent-bg: #F8FAFC;
-    --accent-fg: #0A0C10;
-    --pill-indicator: #232834;
-    --pill-shadow: 0 2px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    --card-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 0 0 1px rgba(255, 255, 255, 0.06);
-    --card-shadow-hover: 0 18px 34px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.14);
-    --grid-line: rgba(255, 255, 255, 0.055);
-    --today-col: rgba(34, 197, 94, 0.06);
+    --bg-canvas: #090B0F;
+    --bg-ambient: radial-gradient(ellipse 75% 40% at 50% -12%, rgba(99, 102, 241, 0.08), transparent 72%);
+    --surface-1: #11141B;
+    --surface-2: #0D1016;
+    --surface-3: #171B24;
+    --surface-glass: rgba(12, 14, 20, 0.85);
+    --border-subtle: rgba(255, 255, 255, 0.075);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text-1: #F3F5F8;
+    --text-2: #9AA4B4;
+    --text-3: #636D7E;
+    --accent-bg: #F3F5F8;
+    --accent-fg: #090B0F;
+    --pill-indicator: #1E232E;
+    --pill-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 1px rgba(255, 255, 255, 0.065);
+    --card-shadow-hover: 0 16px 32px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 0 1px rgba(255, 255, 255, 0.15);
+    --grid-line: rgba(255, 255, 255, 0.065);
+    --grid-half: rgba(255, 255, 255, 0.032);
+    --today-col: rgba(34, 197, 94, 0.055);
 
-    --c-sr: #94A3B8;       --bg-sr: rgba(148, 163, 184, 0.15); --tx-sr: #CBD5E1;
-    --c-otimize: #22C55E;  --bg-otimize: rgba(34, 197, 94, 0.15);  --tx-otimize: #4ADE80;
-    --c-sette: #FB923C;    --bg-sette: rgba(251, 146, 60, 0.16);   --tx-sette: #FDBA74;
-    --c-reforma: #60A5FA;  --bg-reforma: rgba(96, 165, 250, 0.16); --tx-reforma: #93C5FD;
-    --c-part: #FACC15;     --bg-part: rgba(250, 204, 21, 0.15);    --tx-part: #FDE047;
-    --c-feriado: #C084FC;  --bg-feriado: rgba(192, 132, 252, 0.15);--tx-feriado: #D8B4FE;
+    --c-sr: #94A3B8;       --bg-sr: rgba(148, 163, 184, 0.14); --tx-sr: #CBD5E1;
+    --c-otimize: #22C55E;  --bg-otimize: rgba(34, 197, 94, 0.14);  --tx-otimize: #4ADE80;
+    --c-sette: #FB923C;    --bg-sette: rgba(251, 146, 60, 0.15);   --tx-sette: #FDBA74;
+    --c-reforma: #60A5FA;  --bg-reforma: rgba(96, 165, 250, 0.15); --tx-reforma: #93C5FD;
+    --c-part: #FACC15;     --bg-part: rgba(250, 204, 21, 0.14);    --tx-part: #FDE047;
+    --c-feriado: #C084FC;  --bg-feriado: rgba(192, 132, 252, 0.14);--tx-feriado: #D8B4FE;
   }
 
   * { box-sizing: border-box; }
@@ -357,6 +359,44 @@
     animation: pulseDot 2s ease-in-out infinite;
   }
   .pulse-dot { animation: pulseDot 1.8s ease-in-out infinite; }
+  .cal-half-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    border-top: 1px dashed var(--grid-half);
+    pointer-events: none;
+  }
+  .time-axis-pill {
+    position: absolute;
+    right: 3px;
+    transform: translateY(-50%);
+    background: #EF4444;
+    color: #FFFFFF;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 5px;
+    z-index: 16;
+    box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
+  }
+  .quick-check {
+    width: 15px;
+    height: 15px;
+    border-radius: 9999px;
+    border: 1.5px solid var(--border-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .quick-check:hover {
+    border-color: #10B981;
+    background: rgba(16, 185, 129, 0.16);
+    transform: scale(1.1);
+  }
 
   /* Row exit animation when cobrar clicked */
   .fup-row { transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -416,19 +456,19 @@
 
   <main class="max-w-7xl mx-auto px-4 pt-5 space-y-5">
 
-    <!-- BARRA DE COMANDO PROGRESSIVA (CAPTURA + BUSCA) -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
-      <form id="quickForm" class="lg:col-span-8 cmd-bar rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
-        <div class="w-7 h-7 rounded-lg surf-2 tx-2 flex items-center justify-center shrink-0">
+    <!-- BARRA UNIFICADA ESTILO LINEAR / RAYCAST (CAPTURA + BUSCA) -->
+    <div class="cmd-bar rounded-xl px-2.5 py-1.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+      <form id="quickForm" class="flex-1 flex items-center gap-2 min-w-0">
+        <div class="w-6 h-6 rounded-lg surf-2 tx-2 flex items-center justify-center shrink-0">
           <i data-lucide="zap" class="w-3.5 h-3.5"></i>
         </div>
-        <input id="quickInput" type="text" placeholder="Captura rápida: 'cobrar Karen contrato Alfa sexta', 'reunião Rafael SR quinta 11h'..." class="flex-1 py-1 text-sm bg-transparent tx-1 placeholder:text-slate-400 focus:outline-none">
-        <span class="hidden xl:inline-block font-num text-[10px] tx-3 px-1.5 py-0.5 rounded border bd-sub">Enter ↵</span>
-        <button type="submit" class="btn-primary px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer shrink-0">Capturar</button>
+        <input id="quickInput" type="text" placeholder="Captura rápida: 'cobrar Karen contrato Alfa sexta', 'reunião Rafael SR quinta 11h'..." class="flex-1 py-1 text-[13px] bg-transparent tx-1 placeholder:text-slate-400 focus:outline-none min-w-0">
+        <button type="submit" class="btn-primary px-3 py-1 rounded-lg text-[11px] font-semibold cursor-pointer shrink-0">Capturar</button>
       </form>
-      <div class="lg:col-span-4 cmd-bar rounded-2xl px-3.5 py-2 flex items-center gap-2">
+      <div class="hidden sm:block w-px h-5 bd-sub border-l shrink-0"></div>
+      <div class="sm:w-64 lg:w-72 flex items-center gap-2 px-1">
         <i data-lucide="search" class="w-3.5 h-3.5 tx-3 shrink-0"></i>
-        <input id="globalSearchInput" type="search" placeholder="Filtrar cliente, equipe ou tarefa..." class="flex-1 py-1 text-sm bg-transparent tx-1 placeholder:text-slate-400 focus:outline-none">
+        <input id="globalSearchInput" type="search" placeholder="Filtrar tudo..." class="flex-1 py-1 text-[13px] bg-transparent tx-1 placeholder:text-slate-400 focus:outline-none min-w-0">
         <kbd class="font-num text-[10px] tx-3 px-1.5 py-0.5 rounded border bd-sub">/</kbd>
       </div>
     </div>
@@ -1526,12 +1566,17 @@ function renderCalendar() {
 
   let html = `<div class="rounded-xl overflow-hidden text-xs border bd-sub">`;
   html += `<div class="grid ${colsClass} surf-2 border-b bd-sub">
-    <div class="p-2.5 text-center font-num text-[10px] font-semibold tx-3 border-r bd-sub">HORA</div>
+    <div class="p-2 text-center font-num text-[10px] font-semibold tx-3 border-r bd-sub flex items-center justify-center">HORA</div>
     ${visibleDays.map(d => {
       const isToday = d.iso === today;
-      return `<div class="p-2 text-center border-r last:border-r-0 bd-sub ${isToday ? 'tx-1 font-bold' : 'tx-2'}" style="${isToday ? 'background: var(--today-col);' : ''}">
+      const dayNum = d.dateStr.split('/')[0];
+      const monNum = d.dateStr.split('/')[1];
+      return `<div class="py-2 px-1.5 text-center border-r last:border-r-0 bd-sub flex items-center justify-center gap-1.5 ${isToday ? 'tx-1 font-bold' : 'tx-2'}" style="${isToday ? 'background: var(--today-col);' : ''}">
         <span class="uppercase text-[10px] tracking-wider ${isToday ? 'text-emerald-500 font-extrabold' : 'tx-3'}">${d.name}</span>
-        <span class="font-num ml-1 text-xs">${d.dateStr}</span>
+        ${isToday
+          ? `<span class="font-num text-[11px] font-bold w-6 h-6 rounded-full bg-emerald-500 text-white inline-flex items-center justify-center shadow-sm">${dayNum}</span>`
+          : `<span class="font-num text-xs">${dayNum}/${monNum}</span>`
+        }
       </div>`;
     }).join('')}
   </div>`;
@@ -1552,19 +1597,25 @@ function renderCalendar() {
     const slotStart = hr * 60;
     const slotEnd = (hr + 1) * 60;
     const label = String(hr).padStart(2, '0') + ':00';
+    const isNowRow = visibleDays.some(d => d.iso === today) && nowHour === hr;
+    const nowClock = fmtMin(nowHour * 60 + now.getMinutes());
 
     html += `<div class="grid ${colsClass} border-b last:border-b-0" style="border-color: var(--grid-line);">
-      <div class="p-2 text-center font-num text-[11px] tx-3 border-r bd-sub flex items-start justify-center pt-2.5">${label}</div>`;
+      <div class="relative p-2 text-center font-num text-[11px] tx-3 border-r bd-sub flex items-start justify-center pt-2">
+        ${label}
+        ${isNowRow ? `<span class="time-axis-pill font-num" style="top:${nowMinPct}%">${nowClock}</span>` : ''}
+      </div>`;
 
     visibleDays.forEach(day => {
       const isToday = day.iso === today;
       const showNeedle = isToday && nowHour === hr;
-      const needleHtml = showNeedle ? `<div class="time-needle" style="top:${nowMinPct}%" title="Agora: ${fmtMin(nowHour * 60 + now.getMinutes())}"></div>` : '';
+      const needleHtml = showNeedle ? `<div class="time-needle" style="top:${nowMinPct}%" title="Agora: ${nowClock}"></div>` : '';
       const dayTimed = STATE.events.filter(e => !e.allDay && e.date === day.iso);
       const covering = dayTimed.filter(e => e.startMin < slotEnd && e.endMin > slotStart);
 
       if (covering.length) {
-        html += `<div data-drop-kind="event" data-drop-date="${day.iso}" data-drop-hour="${hr}" class="cal-drop-cell relative p-1 border-r last:border-r-0 bd-sub space-y-1 min-h-[46px] transition" style="${isToday ? 'background: var(--today-col);' : ''}">
+        html += `<div data-drop-kind="event" data-drop-date="${day.iso}" data-drop-hour="${hr}" class="cal-drop-cell relative p-1 border-r last:border-r-0 bd-sub space-y-1 min-h-[48px] transition" style="${isToday ? 'background: var(--today-col);' : ''}">
+          <div class="cal-half-line"></div>
           ${needleHtml}
           ${covering.map(ev => {
             const idx = STATE.events.indexOf(ev);
@@ -1572,7 +1623,7 @@ function renderCalendar() {
             const hasRealConflict = covering.some(other => other !== ev && eventsOverlap(ev, other));
             const canDrag = !ev.allDay && !ev.readonly;
             return `
-              <button type="button" ${canDrag ? `draggable="true" data-drag-kind="event" data-drag-idx="${idx}"` : ''} data-open-event="${idx}" class="w-full text-left cal-${ev.front || 'Particular'} rounded-lg px-2.5 py-1.5 transition hover:scale-[1.01] ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${isStartSlot ? '' : 'opacity-70'}">
+              <button type="button" ${canDrag ? `draggable="true" data-drag-kind="event" data-drag-idx="${idx}"` : ''} data-open-event="${idx}" class="relative z-10 w-full text-left cal-${ev.front || 'Particular'} rounded-lg px-2 py-1.5 transition hover:-translate-y-0.5 ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${isStartSlot ? '' : 'opacity-70'}">
                 <div class="font-semibold tx-1 leading-tight truncate">${isStartSlot ? esc(ev.title) : '↳ ' + esc(ev.title)}</div>
                 <div class="font-num text-[10px] tx-2 mt-0.5">${fmtMin(ev.startMin)}–${fmtMin(ev.endMin)}</div>
                 ${hasRealConflict ? '<div class="text-[10px] font-bold text-red-500 mt-0.5">⚡ Conflito</div>' : ''}
@@ -1581,9 +1632,10 @@ function renderCalendar() {
           }).join('')}
         </div>`;
       } else {
-        html += `<div data-drop-kind="event" data-drop-date="${day.iso}" data-drop-hour="${hr}" class="cal-drop-cell relative p-1 border-r last:border-r-0 bd-sub min-h-[46px] transition" style="${isToday ? 'background: var(--today-col);' : ''}">
+        html += `<div data-drop-kind="event" data-drop-date="${day.iso}" data-drop-hour="${hr}" class="cal-drop-cell relative p-1 border-r last:border-r-0 bd-sub min-h-[48px] transition" style="${isToday ? 'background: var(--today-col);' : ''}">
+          <div class="cal-half-line"></div>
           ${needleHtml}
-          <button data-slot-date="${day.iso}" data-slot-hour="${hr}" class="group w-full h-full min-h-[38px] rounded-lg hover:bg-emerald-500/10 text-[11px] font-semibold text-transparent hover:text-emerald-500 transition cursor-pointer flex items-center justify-center">
+          <button data-slot-date="${day.iso}" data-slot-hour="${hr}" class="relative z-10 group w-full h-full min-h-[38px] rounded-lg hover:bg-emerald-500/10 text-[11px] font-semibold text-transparent hover:text-emerald-500 transition cursor-pointer flex items-center justify-center">
             <span class="font-num">+ ${label}</span>
           </button>
         </div>`;
@@ -1759,6 +1811,7 @@ function renderTasksSection() {
   document.getElementById('taskProgressText').textContent = `${pct}%`;
 
   // Render Kanban (somente tarefas do dia a dia — sem poluir com processos longos)
+  const stageDotColor = { inbox: '#94A3B8', todo: '#3B82F6', waiting: '#F59E0B', done: '#10B981' };
   document.getElementById('trelloBoard').innerHTML = STAGES.map(st => {
     let list = dailyCards
       .filter(c =>
@@ -1779,7 +1832,10 @@ function renderTasksSection() {
     return `
       <div data-drop-kind="task" data-drop-stage="${st.id}" class="drop-col p-3 min-h-[380px]">
         <div class="flex items-center justify-between mb-3 px-1">
-          <h3 class="text-xs font-bold tx-2 tracking-tight">${st.title}</h3>
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full" style="background:${stageDotColor[st.id] || '#94A3B8'}"></span>
+            <h3 class="text-xs font-bold tx-1 tracking-tight">${st.title}</h3>
+          </div>
           <span class="font-num text-[11px] font-bold px-2 py-0.5 rounded-full surf-1 tx-2">${list.length}</span>
         </div>
         <div class="space-y-2.5">
@@ -1788,24 +1844,28 @@ function renderTasksSection() {
             const cms = Array.isArray(c.comments) ? c.comments : [];
             const isP1 = String(c.priority) === '1';
             const resp = c.assignee || 'Comigo';
+            const isDone = c.stage === 'done';
             return `
               <article style="--i:${idx}" draggable="true" data-drag-kind="task" data-drag-id="${c.id}" class="cascade-item k-card card-${c.front} ${late ? 'is-late' : ''} cursor-grab active:cursor-grabbing">
-                <div data-open="${c.id}" class="cursor-pointer">
-                  <div class="flex items-center justify-between gap-2 mb-1.5">
-                    <div class="flex items-center gap-1 flex-wrap">
-                      <span class="badge-${c.front} text-[10px] font-bold px-2 py-0.5 rounded-full">${(FRONTS[c.front] || FRONTS.Particular).label}</span>
-                      ${isP1 && c.stage !== 'done' ? '<span class="font-num text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-500/15 text-red-500">P1</span>' : ''}
-                      ${resp !== 'Comigo' ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full surf-2 tx-2">${esc(assigneeLabel(resp))}</span>` : ''}
-                    </div>
-                    <span class="font-num text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 ${late ? 'text-red-500' : 'tx-3'}">
-                      ${late ? '<span class="w-1.5 h-1.5 rounded-full bg-red-500 pulse-dot"></span>' : ''}${fmtDateBR(c.due)}
-                    </span>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <div class="flex items-center gap-1 flex-wrap">
+                    <span class="badge-${c.front} text-[10px] font-bold px-2 py-0.5 rounded-full">${(FRONTS[c.front] || FRONTS.Particular).label}</span>
+                    ${isP1 && !isDone ? '<span class="font-num text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-red-500/15 text-red-500">P1</span>' : ''}
+                    ${resp !== 'Comigo' ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full surf-2 tx-2">${esc(assigneeLabel(resp))}</span>` : ''}
                   </div>
-                  <div class="text-[13px] font-semibold tx-1 leading-snug">${esc(c.title)}</div>
-                  <div class="flex items-center gap-2.5 text-[11px] tx-3 mt-1.5">
-                    <span>${esc(c.type)}</span>
-                    ${c.cobrancas ? `<span class="font-num">· ${c.cobrancas}x</span>` : ''}
-                    ${cms.length ? `<span class="font-num">· 💬 ${cms.length}</span>` : ''}
+                  <span class="font-num text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 ${late ? 'text-red-500' : 'tx-3'}">
+                    ${late ? '<span class="w-1.5 h-1.5 rounded-full bg-red-500 pulse-dot"></span>' : ''}${fmtDateBR(c.due)}
+                  </span>
+                </div>
+                <div class="flex items-start gap-2">
+                  ${!isDone ? `<button type="button" data-quick-done="${c.id}" title="Concluir em 1 clique" class="quick-check mt-0.5 cursor-pointer" aria-label="Concluir"></button>` : `<span class="text-emerald-500 text-xs font-bold mt-0.5">✓</span>`}
+                  <div data-open="${c.id}" class="flex-1 min-w-0 cursor-pointer">
+                    <div class="text-[13px] font-semibold ${isDone ? 'line-through tx-3' : 'tx-1'} leading-snug">${esc(c.title)}</div>
+                    <div class="flex items-center gap-2 text-[11px] tx-3 mt-1">
+                      <span>${esc(c.type)}</span>
+                      ${c.cobrancas ? `<span class="font-num">· ${c.cobrancas}x</span>` : ''}
+                      ${cms.length ? `<span class="font-num">· 💬 ${cms.length}</span>` : ''}
+                    </div>
                   </div>
                 </div>
                 ${c.stage !== 'done' ? `
@@ -1985,6 +2045,7 @@ function renderCRM() {
     `).join('')
     : '<p class="text-xs tx-3">Nenhum lead arquivado.</p>';
 
+  const crmDot = { novo: '#94A3B8', diagnostico: '#3B82F6', proposta: '#F59E0B', fechado: '#10B981' };
   const tempOrder = { Quente: 1, Morno: 2, Frio: 3 };
   document.getElementById('crmBoard').innerHTML = CRM_STAGES.map(st => {
     const list = STATE.leads
@@ -1995,12 +2056,19 @@ function renderCRM() {
         matchesSearch([l.name, l.contact, l.origin, l.front, l.nextStep])
       )
       .sort((a, b) => (tempOrder[a.temp] || 9) - (tempOrder[b.temp] || 9) || String(a.nextDate).localeCompare(String(b.nextDate)));
+    const stageSum = list.reduce((s, l) => s + Number(l.value || 0), 0);
 
     return `
       <div data-drop-kind="crm" data-drop-stage="${st.id}" class="drop-col p-3 min-h-[380px]">
-        <div class="flex items-center justify-between mb-3 px-1">
-          <h3 class="text-xs font-bold tx-2 tracking-tight">${st.title}</h3>
-          <span class="font-num text-[11px] font-bold px-2 py-0.5 rounded-full surf-1 tx-2">${list.length}</span>
+        <div class="flex items-center justify-between gap-2 mb-3 px-1">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${crmDot[st.id] || '#94A3B8'}"></span>
+            <h3 class="text-xs font-bold tx-1 tracking-tight truncate">${st.title}</h3>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${stageSum > 0 ? `<span class="font-num text-[10px] font-semibold text-emerald-500">${fmtMoney(stageSum)}</span>` : ''}
+            <span class="font-num text-[11px] font-bold px-2 py-0.5 rounded-full surf-1 tx-2">${list.length}</span>
+          </div>
         </div>
         <div class="space-y-2.5">
           ${list.length ? list.map((l, idx) => {
@@ -2352,6 +2420,18 @@ document.addEventListener('click', (e) => {
 
   const slotBtn = e.target.closest('[data-slot-date]');
   if (slotBtn) { openSlotModal(slotBtn.dataset.slotDate, Number(slotBtn.dataset.slotHour) * 60); return; }
+
+  const quickDone = e.target.closest('[data-quick-done]');
+  if (quickDone) {
+    const card = STATE.cards.find(c => c.id === quickDone.dataset.quickDone);
+    if (card && card.stage !== 'done') {
+      card.stage = 'done';
+      renderAll();
+      showToast(`✓ Concluída: ${card.title}`);
+      pushToGoogle({ action: 'update_task', item: card }, 'done:' + card.id);
+    }
+    return;
+  }
 
   const toggleStep = e.target.closest('[data-toggle-step]');
   if (toggleStep) {
