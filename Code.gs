@@ -81,7 +81,7 @@ function doPost(e) {
     lock.waitLock(10000);
     let res;
     switch (a) {
-      case 'quick_add':    res = capturaRapida_(body.text || '', body.origem || 'Web'); break;
+      case 'quick_add':    res = capturaInteligenteWeb_(body.text || '', body.origem || 'Web'); break;
       case 'add_task':     res = criarDemanda_(body.item || {}, body.origem || 'Web'); break;
       case 'update_task':  res = atualizarDemanda_(body.item || {}, body.origem || 'Web'); break;
       case 'cobrei_task':  res = cobreiDemanda_(body.id, body.origem || 'Web'); break;
@@ -129,6 +129,24 @@ function sheet_(name) {
 
 function fmtDate_(d) { return Utilities.formatDate(d, CONFIG.TIMEZONE, 'yyyy-MM-dd'); }
 function fmtDateTime_(d) { return Utilities.formatDate(d, CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm'); }
+
+function horaMinBR_(d) {
+  const hm = Utilities.formatDate(d, CONFIG.TIMEZONE, 'HH:mm').split(':').map(Number);
+  return { hour: hm[0], min: hm[0] * 60 + hm[1] };
+}
+
+function dataHoraBR_(dateIso, startMin) {
+  const hh = String(Math.floor(startMin / 60)).padStart(2, '0');
+  const mm = String(startMin % 60).padStart(2, '0');
+  return new Date(`${dateIso}T${hh}:${mm}:00-03:00`);
+}
+
+function dataMeioDiaBR_(offsetDias) {
+  const baseIso = fmtDate_(new Date());
+  const dt = new Date(`${baseIso}T12:00:00-03:00`);
+  if (offsetDias) dt.setTime(dt.getTime() + offsetDias * 86400000);
+  return dt;
+}
 
 /**
  * Soma N dias úteis corretamente (pula sábados e domingos passo a passo).
@@ -412,9 +430,9 @@ function excluirLinha_(sheetName, id, acao, origem) {
 // ===================== GOOGLE AGENDA (4 SEMANAS: -7 a +21 DIAS) =====================
 
 function listarEventosPeriodo_() {
-  const hoje = new Date();
-  const ini = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 7, 0, 0, 0);
-  const fim = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 21, 23, 59, 59);
+  const baseIso = fmtDate_(new Date());
+  const ini = new Date(`${fmtDate_(dataMeioDiaBR_(-7))}T00:00:00-03:00`);
+  const fim = new Date(`${fmtDate_(dataMeioDiaBR_(21))}T23:59:59-03:00`);
 
   const out = [];
   CONFIG.CALENDARS.forEach(c => {
@@ -426,8 +444,10 @@ function listarEventosPeriodo_() {
         const isAllDay = ev.isAllDayEvent();
         const start = ev.getStartTime();
         const end = ev.getEndTime();
-        const startMin = isAllDay ? 0 : (start.getHours() * 60 + start.getMinutes());
-        let endMin = isAllDay ? 1440 : (end.getHours() * 60 + end.getMinutes());
+        const iniBR = horaMinBR_(start);
+        const fimBR = horaMinBR_(end);
+        const startMin = isAllDay ? 0 : iniBR.min;
+        let endMin = isAllDay ? 1440 : fimBR.min;
         if (!isAllDay && endMin <= startMin) endMin = startMin + 60;
         out.push({
           id: ev.getId(),
@@ -435,7 +455,7 @@ function listarEventosPeriodo_() {
           calendarName: c.name,
           readonly: Boolean(c.readonly),
           date: fmtDate_(start),
-          hour: start.getHours(),
+          hour: isAllDay ? 0 : iniBR.hour,
           startMin: startMin,
           endMin: endMin,
           allDay: isAllDay,
@@ -454,16 +474,15 @@ function criarEventoAgenda_(ev, origem) {
   const calCfg = CONFIG.CALENDARS.find(c => !c.readonly && c.front === ev.front) || CONFIG.CALENDARS[0];
   const cal = CalendarApp.getCalendarById(calCfg.id);
   if (!cal) throw new Error('Agenda não encontrada para frente: ' + ev.front);
-  const p = String(ev.date).split('-').map(Number);
   const startMin = ev.startMin != null ? Number(ev.startMin) : (Number(ev.hour || 9) * 60);
   const durationMin = Math.max(15, Number(ev.durationMin || 60));
-  const ini = new Date(p[0], p[1] - 1, p[2], Math.floor(startMin / 60), startMin % 60, 0);
+  const ini = dataHoraBR_(String(ev.date), startMin);
   const fim = new Date(ini.getTime() + durationMin * 60 * 1000);
   const created = cal.createEvent(String(ev.title || 'Reunião'), ini, fim, {
     description: String(ev.description || '')
   });
   log_('AGENDADO', 'CAL', ev.title, ev.front, `${ev.date} ${Math.floor(startMin / 60)}:${String(startMin % 60).padStart(2, '0')} (${durationMin}min)`, origem);
-  return { ok: true, id: created.getId() };
+  return { ok: true, id: created.getId(), date: ev.date, startMin };
 }
 
 function validarAgendaGravavel_(calendarId) {
@@ -481,10 +500,10 @@ function moverEventoAgenda_(ev, origem) {
   if (!target) throw new Error('Compromisso não encontrado na agenda.');
   const origDurMs = Math.max(15 * 60 * 1000, target.getEndTime().getTime() - target.getStartTime().getTime());
   const durMs = ev.durationMin ? Math.max(15, Number(ev.durationMin)) * 60 * 1000 : origDurMs;
-  const p = String(ev.date).split('-').map(Number);
   const startMin = ev.startMin != null ? Number(ev.startMin) : (Number(ev.hour || 9) * 60);
-  const ini = new Date(p[0], p[1] - 1, p[2], Math.floor(startMin / 60), startMin % 60, 0);
+  const ini = dataHoraBR_(String(ev.date), startMin);
   const fim = new Date(ini.getTime() + durMs);
+  if (ev.title) target.setTitle(String(ev.title));
   target.setTime(ini, fim);
   log_('AGENDA REMARCADO', 'CAL', target.getTitle(), ev.front || 'Particular', `${ev.date} às ${Math.floor(startMin / 60)}:${String(startMin % 60).padStart(2, '0')}`, origem);
   return { ok: true, id: ev.id, date: ev.date, startMin };
@@ -505,30 +524,49 @@ function excluirEventoAgenda_(ev, origem) {
 
 // ===================== CAPTURA RÁPIDA (WEB / IPHONE / VOZ) =====================
 
+function capturaInteligenteWeb_(texto, origem) {
+  const geminiKey = String(PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY') || '').trim();
+  if (geminiKey && texto) {
+    try {
+      const parsed = interpretarComGemini_(geminiKey, texto, null, null);
+      const msg = executarRespostaAssistente_(parsed, origem || 'Web');
+      return { ok: true, summary: msg };
+    } catch (_) {}
+  }
+  return capturaRapida_(texto, origem || 'Web');
+}
+
 function detectarDataTexto_(low) {
-  const hoje = new Date();
-  if (/\bamanh[aã]\b/.test(low)) {
-    hoje.setDate(hoje.getDate() + 1);
-    return fmtDate_(hoje);
+  const base = dataMeioDiaBR_(0);
+  // Nota: não usar \b após "ã" porque \b em JS só reconhece ASCII e falha em "amanhã"
+  if (/(?:^|\s)amanh[aã](?:$|\s|[.,!?])/i.test(low)) {
+    return fmtDate_(dataMeioDiaBR_(1));
+  }
+  const ddmm = low.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+  if (ddmm) {
+    const d = String(parseInt(ddmm[1], 10)).padStart(2, '0');
+    const m = String(parseInt(ddmm[2], 10)).padStart(2, '0');
+    let y = ddmm[3] ? parseInt(ddmm[3], 10) : Number(fmtDate_(base).slice(0, 4));
+    if (y < 100) y += 2000;
+    return `${y}-${m}-${d}`;
   }
   const diasMap = [
-    { re: /\bdomingo\b/, dow: 0 },
-    { re: /\bsegunda\b/, dow: 1 },
-    { re: /\bter[cç]a\b/, dow: 2 },
-    { re: /\bquarta\b/, dow: 3 },
-    { re: /\bquinta\b/, dow: 4 },
-    { re: /\bsexta\b/, dow: 5 },
-    { re: /\bs[aá]bado\b/, dow: 6 }
+    { re: /domingo/i, dow: 0 },
+    { re: /segunda/i, dow: 1 },
+    { re: /ter[cç]a/i, dow: 2 },
+    { re: /quarta/i, dow: 3 },
+    { re: /quinta/i, dow: 4 },
+    { re: /sexta/i, dow: 5 },
+    { re: /s[aá]bado/i, dow: 6 }
   ];
   for (let i = 0; i < diasMap.length; i++) {
     if (diasMap[i].re.test(low)) {
-      let diff = (diasMap[i].dow - hoje.getDay() + 7) % 7;
+      let diff = (diasMap[i].dow - base.getDay() + 7) % 7;
       if (diff === 0) diff = 7;
-      hoje.setDate(hoje.getDate() + diff);
-      return fmtDate_(hoje);
+      return fmtDate_(dataMeioDiaBR_(diff));
     }
   }
-  return fmtDate_(hoje);
+  return fmtDate_(base);
 }
 
 function detectarResponsavelTexto_(low) {
@@ -636,20 +674,22 @@ const PROCESS_TEMPLATES_GS = {
 
 /**
  * Execute esta função 1 única vez no editor do Apps Script depois de cadastrar
- * TELEGRAM_BOT_TOKEN nas Propriedades do script. Registra o Webhook e o menu de comandos.
+ * TELEGRAM_BOT_TOKEN nas Propriedades do script.
+ * Remove qualquer webhook (evitando o erro 302 do Google Apps Script),
+ * registra o menu nativo de comandos e cria o gatilho automático de 1 em 1 minuto.
  */
 function configurarWebhookTelegram() {
   const props = PropertiesService.getScriptProperties();
   const token = String(props.getProperty('TELEGRAM_BOT_TOKEN') || '').trim();
-  const webAppUrl = ScriptApp.getService().getUrl();
   if (!token) throw new Error('Cadastre TELEGRAM_BOT_TOKEN nas Propriedades do script primeiro.');
-  if (!webAppUrl) throw new Error('Implante o Apps Script como App da Web primeiro.');
-  const resp = UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify({ url: webAppUrl }),
+
+  // Remove webhook para usar getUpdates (imune ao 302 Found do Apps Script)
+  UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/deleteWebhook?drop_pending_updates=true`, {
+    method: 'get',
     muteHttpExceptions: true
   });
+
+  // Registra menu nativo de comandos (/) no Telegram
   UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/setMyCommands`, {
     method: 'post',
     contentType: 'application/json',
@@ -664,8 +704,45 @@ function configurarWebhookTelegram() {
     }),
     muteHttpExceptions: true
   });
-  Logger.log(resp.getContentText());
-  return resp.getContentText();
+
+  // Remove gatilhos duplicados antigos e cria 1 gatilho limpo a cada 1 minuto
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'buscarMensagensTelegram') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('buscarMensagensTelegram').timeBased().everyMinutes(1).create();
+  Logger.log('Assistente Telegram ativado em modo getUpdates (a cada 1 min, sem erro 302)!');
+  return 'OK';
+}
+
+/**
+ * Roda automaticamente a cada 1 minuto buscando novas mensagens/áudios no Telegram.
+ */
+function buscarMensagensTelegram() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const token = String(props.getProperty('TELEGRAM_BOT_TOKEN') || '').trim();
+    if (!token) return;
+    const lastId = Number(props.getProperty('TELEGRAM_LAST_UPDATE_ID') || 0);
+    const url = `https://api.telegram.org/bot${token}/getUpdates?timeout=0&limit=20${lastId ? '&offset=' + (lastId + 1) : ''}`;
+    const resp = UrlFetchApp.fetch(url, { method: 'get', muteHttpExceptions: true });
+    const data = JSON.parse(resp.getContentText() || '{}');
+    if (!data.ok || !Array.isArray(data.result) || !data.result.length) return;
+
+    let maxId = lastId;
+    data.result.forEach(upd => {
+      if (upd.update_id > maxId) maxId = upd.update_id;
+    });
+    // Salva o offset ANTES de processar para garantir zero repetição
+    props.setProperty('TELEGRAM_LAST_UPDATE_ID', String(maxId));
+
+    data.result.forEach(upd => {
+      try { tratarWebhookTelegram_(upd); } catch (err) { Logger.log('Erro update Telegram: ' + err.message); }
+    });
+  } finally {
+    try { lock.releaseLock(); } catch (_) {}
+  }
 }
 
 function enviarMensagemTelegram_(chatId, texto) {
@@ -895,58 +972,130 @@ function baixarArquivoTelegramBase64_(fileId) {
   return Utilities.base64Encode(fileRes.getBlob().getBytes());
 }
 
-function interpretarComGemini_(apiKey, texto, audioBase64, audioMime) {
+function montarTabelaDatasReferencia_() {
+  const nomes = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const linhas = [];
+  for (let i = 0; i <= 7; i++) {
+    const dt = dataMeioDiaBR_(i);
+    const iso = fmtDate_(dt);
+    const rotulo = i === 0 ? 'HOJE' : (i === 1 ? 'AMANHÃ' : `+${i}d`);
+    linhas.push(`${rotulo} (${nomes[dt.getDay()]}) = ${iso}`);
+  }
+  return linhas.join(' | ');
+}
+
+function montarContextoAtivoAssistente_() {
   const hoje = fmtDate_(new Date());
+  const limite = fmtDate_(dataMeioDiaBR_(10));
+  const evs = listarEventosPeriodo_()
+    .filter(e => !e.allDay && !e.readonly && e.date >= hoje && e.date <= limite)
+    .slice(0, 20)
+    .map(e => `[EV id="${e.id}" cal="${e.calendarId}" data=${e.date} hora=${fmtMinGs_(e.startMin)} frente=${e.front}] ${e.title}`);
+
+  const dems = listarDemandas_()
+    .filter(c => c.stage !== 'done')
+    .slice(0, 30)
+    .map(c => {
+      const prox = (c.checklist || []).find(s => !s.done);
+      return `[TASK id="${c.id}" tipo=${c.type} frente=${c.front} resp=${c.assignee} venc=${c.due}] ${c.title}${prox ? ' (Próx etapa: ' + prox.text + ')' : ''}`;
+    });
+
+  return [
+    'COMPROMISSOS ATUAIS NA AGENDA (próximos 10 dias):',
+    evs.length ? evs.join('\n') : '(nenhum)',
+    'DEMANDAS E PROCESSOS ABERTOS:',
+    dems.length ? dems.join('\n') : '(nenhum)'
+  ].join('\n');
+}
+
+function interpretarComGemini_(apiKey, texto, audioBase64, audioMime) {
+  const tabelaDatas = montarTabelaDatasReferencia_();
+  const contextoAtivo = montarContextoAtivoAssistente_();
   const prompt = [
-    `Você é o assistente pessoal do Mateus Cozer (contador e empresário em Florianópolis). Hoje é ${hoje}.`,
-    'Analise o texto ou áudio (que pode conter 1 pergunta OU 1 ou várias demandas de uma vez) e retorne APENAS um JSON válido (sem markdown):',
+    'Você é o braço-direito executivo do Mateus Cozer (contador e empresário em Florianópolis/SC).',
+    `CALENDÁRIO EXATO DE REFERÊNCIA (use SEMPRE estas datas para "hoje", "amanhã", dias da semana e virada de mês): ${tabelaDatas}`,
+    '',
+    contextoAtivo,
+    '',
+    'Analise o áudio ou texto do Mateus e retorne APENAS um JSON válido (sem markdown):',
     '{',
-    '  "intent": "create" ou "query",',
-    '  "queryType": "hoje|cobrar|processos|equipe" (só quando intent="query"),',
-    '  "person": "nome da pessoa se queryType=equipe, senão vazio",',
+    '  "intent": "actions" | "query" | "chat",',
+    '  "queryType": "hoje|cobrar|processos|equipe" (quando intent="query"),',
+    '  "person": "nome da pessoa se queryType=equipe",',
+    '  "reply": "resposta direta em português se intent=chat",',
     '  "items": [',
-    '    {"kind":"task|process|lead|event","title":"título curto e claro","front":"SR|Otimize|Sette|Reforma|Particular","assignee":"Comigo|Karen|Nicolas|Tiago|Elizandra|Kalleo|Anilton|Graciele|Cliente","type":"Tarefa|Follow-up|Entrega/prazo|Marcar reunião|Processo","processModel":"Abertura|Onboarding|Alteração|Consultoria|Livre","priority":"1|2|3|4","due":"YYYY-MM-DD","startHour":14,"startMinute":0,"durationMin":60,"temp":"Quente|Morno|Frio","value":0,"notes":"contexto extra se houver"}',
+    '    {',
+    '      "kind": "task|process|lead|event|move_event|delete_event|complete_task|cobrei_task|check_step",',
+    '      "targetId": "ID existente (ex: DEM-004 ou id do EV) quando estiver alterando/remarcando/concluindo algo que já existe",',
+    '      "calendarId": "cal do EV quando kind=move_event ou delete_event",',
+    '      "stepText": "trecho da etapa concluída quando kind=check_step",',
+    '      "title": "título LIMPO, executivo e sem palavras como \'amanhã às 14h\' ou \'marcar\' (ex: \'Reunião Mariana\' ou \'Cobrar extrato Alfa\')",',
+    '      "front": "SR|Otimize|Sette|Reforma|Particular",',
+    '      "assignee": "Comigo|Karen|Nicolas|Tiago|Elizandra|Kalleo|Anilton|Graciele|Cliente",',
+    '      "type": "Tarefa|Follow-up|Entrega/prazo|Marcar reunião|Processo",',
+    '      "processModel": "Abertura|Onboarding|Alteração|Consultoria|Livre",',
+    '      "priority": "1|2|3|4",',
+    '      "due": "YYYY-MM-DD",',
+    '      "startHour": 14,',
+    '      "startMinute": 0,',
+    '      "durationMin": 60,',
+    '      "temp": "Quente|Morno|Frio",',
+    '      "value": 0,',
+    '      "notes": "contexto extra se houver"',
+    '    }',
     '  ]',
     '}',
-    'Regras:',
-    '- Se o Mateus estiver PERGUNTANDO algo sobre a agenda, cobranças, processos ou pendências de alguém da equipe, use intent="query".',
-    '- Se o Mateus mencionar várias tarefas/reuniões no mesmo áudio, coloque TODAS separadas dentro de items[].',
-    '- Use kind="process" quando for abertura de empresa, alteração/baixa contratual, troca de contador/onboarding ou consultoria longa para acompanhar etapas.',
-    '- Use kind="event" somente se pedir para marcar compromisso com horário específico.',
-    '- Use kind="lead" se mencionar lead, prospect, orçamento ou proposta comercial.',
-    '- Frentes: SR (Karen, Elizandra, Kalleo, Anilton, Graciele, Rafael), Otimize (Nicolas), Sette (internacional, cripto, saída fiscal), Reforma (Tiago), Particular (pessoal).',
-    '- Prioridade: 1=Prazo legal/multa, 2=Cliente/receita, 3=Crescimento, 4=Resto.'
+    'Regras cruciais de inteligência:',
+    '1. NUNCA copie a frase bruta como título! Limpe o título (ex: "Reunião amanhã às 14:00 da Sr contab manicure mãe" → title="Reunião — Manicure mãe", front="SR", due=data de amanhã, startHour=14).',
+    '2. Se o Mateus pedir para CORRIGIR, REMARCAR, MUDAR HORÁRIO/DIA ou CANCELAR algo que já aparece na lista acima, NÃO duplique! Use kind="move_event" ou "delete_event" (com targetId e calendarId da lista) ou "complete_task" / "cobrei_task" / "check_step" (com targetId da DEM).',
+    '3. Se mencionar reunião com horário + que a pessoa é um novo lead (ex: "Reunião Mariana lead Otimize amanhã 15h"), você pode colocar 2 itens em items[]: o "event" na agenda E o "lead" no CRM (stage="diagnostico")!',
+    '4. Se mencionar várias demandas no mesmo áudio, extraia TODAS em items[].',
+    '5. Se for pergunta sobre agenda/pendências, use intent="query". Se pedir conselho/rascunho de mensagem, use intent="chat" e escreva em "reply".',
+    '6. Frentes: SR (Karen, Elizandra, Kalleo, Anilton, Graciele, Rafael), Otimize (Nicolas), Sette (internacional, cripto, saída fiscal), Reforma (Tiago), Particular (pessoal).'
   ].join('\n');
 
   const parts = [{ text: prompt }];
   if (texto) parts.push({ text: 'Mensagem do Mateus: ' + texto });
   if (audioBase64) parts.push({ inline_data: { mime_type: audioMime || 'audio/ogg', data: audioBase64 } });
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const resp = UrlFetchApp.fetch(url, {
-    method: 'post',
-    contentType: 'application/json',
-    payload: JSON.stringify({
-      contents: [{ parts: parts }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
-    }),
-    muteHttpExceptions: true
-  });
-  const data = JSON.parse(resp.getContentText());
-  const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
-  if (!raw) throw new Error('Resposta vazia da Gemini API.');
-  return JSON.parse(raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim());
+  const modelos = ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+  let ultimoErro = 'Resposta vazia da Gemini API.';
+  for (let i = 0; i < modelos.length; i++) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelos[i]}:generateContent`;
+    const resp = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-goog-api-key': apiKey },
+      payload: JSON.stringify({
+        contents: [{ parts: parts }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+      }),
+      muteHttpExceptions: true
+    });
+    const code = resp.getResponseCode();
+    const data = JSON.parse(resp.getContentText() || '{}');
+    if (code >= 200 && code < 300) {
+      const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+      if (raw) return JSON.parse(raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim());
+    }
+    ultimoErro = (data && data.error && data.error.message) || (`HTTP ${code} em ${modelos[i]}`);
+  }
+  throw new Error(ultimoErro);
 }
 
 function executarRespostaAssistente_(parsed, origem) {
-  if (parsed && parsed.intent === 'query') {
+  if (!parsed) return '🤔 Não consegui interpretar essa mensagem.';
+  if (parsed.intent === 'query') {
     if (parsed.queryType === 'cobrar') return resumoCobrarTelegram_();
     if (parsed.queryType === 'processos') return resumoProcessosTelegram_();
     if (parsed.queryType === 'equipe') return resumoEquipeTelegram_(parsed.person || '');
     return resumoHojeTelegram_();
   }
-  const items = Array.isArray(parsed && parsed.items) ? parsed.items : (parsed && parsed.title ? [parsed] : []);
-  if (!items.length) return '🤔 Não identifiquei nenhuma tarefa, compromisso ou consulta nesse áudio/texto.';
+  if (parsed.intent === 'chat' && parsed.reply) {
+    return String(parsed.reply);
+  }
+  const items = Array.isArray(parsed.items) ? parsed.items : (parsed.title ? [parsed] : []);
+  if (!items.length) return parsed.reply ? String(parsed.reply) : '🤔 Não identifiquei nenhuma ação nesse áudio/texto.';
   const resumos = items.map(item => salvarItemClassificado_(item, origem));
   return resumos.join('\n\n');
 }
@@ -955,19 +1104,70 @@ function salvarItemClassificado_(p, origem) {
   const front = ['SR', 'Otimize', 'Sette', 'Reforma', 'Particular'].indexOf(p.front) >= 0 ? p.front : 'Otimize';
   const due = /^\d{4}-\d{2}-\d{2}$/.test(String(p.due || '')) ? p.due : fmtDate_(new Date());
 
+  // Remarcar compromisso existente
+  if (p.kind === 'move_event' && p.targetId && p.calendarId) {
+    const startMin = Number(p.startHour != null ? p.startHour : 9) * 60 + Number(p.startMinute || 0);
+    moverEventoAgenda_({
+      id: p.targetId, calendarId: p.calendarId, date: due, startMin,
+      durationMin: p.durationMin || undefined, title: p.title || undefined, front
+    }, origem);
+    return `🔄 Reunião remarcada!\n📌 ${p.title || 'Compromisso'}\n📅 ${fmtDateBRGs_(due)} às ${fmtMinGs_(startMin)}`;
+  }
+
+  // Cancelar/excluir compromisso existente
+  if (p.kind === 'delete_event' && p.targetId && p.calendarId) {
+    excluirEventoAgenda_({ id: p.targetId, calendarId: p.calendarId, date: due, front }, origem);
+    return `🗑️ Compromisso removido da agenda!\n📌 ${p.title || p.targetId}`;
+  }
+
+  // Registrar cobrança (+2 dias úteis) em tarefa/processo existente
+  if (p.kind === 'cobrei_task' && p.targetId) {
+    const res = cobreiDemanda_(p.targetId, origem);
+    return `🔔 Cobrança registrada (${res.id})!\n📅 Próximo retorno: ${fmtDateBRGs_(res.due)} (${res.cobrancas}x)`;
+  }
+
+  // Concluir tarefa/processo existente
+  if (p.kind === 'complete_task' && p.targetId) {
+    const dems = listarDemandas_();
+    const alvo = dems.find(x => x.id === p.targetId);
+    if (alvo) {
+      alvo.stage = 'done';
+      atualizarDemanda_(alvo, origem);
+      return `✅ Concluído (${alvo.id})!\n📌 ${alvo.title}`;
+    }
+  }
+
+  // Marcar etapa de checklist de um processo por voz!
+  if (p.kind === 'check_step' && p.targetId) {
+    const dems = listarDemandas_();
+    const alvo = dems.find(x => x.id === p.targetId);
+    if (alvo && Array.isArray(alvo.checklist) && alvo.checklist.length) {
+      const termo = String(p.stepText || '').toLowerCase();
+      let idx = alvo.checklist.findIndex(s => !s.done && termo && s.text.toLowerCase().indexOf(termo) >= 0);
+      if (idx < 0) idx = alvo.checklist.findIndex(s => !s.done);
+      if (idx >= 0) {
+        alvo.checklist[idx].done = true;
+        atualizarDemanda_(alvo, origem);
+        const doneN = alvo.checklist.filter(s => s.done).length;
+        return `☑️ Etapa marcada em ${alvo.title} (${doneN}/${alvo.checklist.length})!\n✓ ${alvo.checklist[idx].text}`;
+      }
+    }
+  }
+
   if (p.kind === 'event' && p.startHour != null) {
     const startMin = Number(p.startHour) * 60 + Number(p.startMinute || 0);
     const dur = Number(p.durationMin || 60);
     criarEventoAgenda_({ date: due, startMin, durationMin: dur, title: p.title || 'Reunião', front, description: p.notes || '' }, origem);
-    return `📅 Agendado no Google Agenda!\n📌 ${p.title}\n🏢 ${front} · ${fmtDateBRGs_(due)} às ${String(p.startHour).padStart(2, '0')}:${String(p.startMinute || 0).padStart(2, '0')}`;
+    return `📅 Agendado no Google Agenda!\n📌 ${p.title}\n🏢 ${front} · ${fmtDateBRGs_(due)} às ${fmtMinGs_(startMin)}`;
   }
 
   if (p.kind === 'lead') {
     const r = criarLead_({
-      name: p.title || 'Novo Lead', contact: 'Via Telegram', origin: 'WhatsApp',
+      name: p.title || 'Novo Lead', contact: 'Via Assistente', origin: 'WhatsApp',
       front: front === 'Particular' ? 'Otimize' : front,
       temp: ['Quente', 'Morno', 'Frio'].indexOf(p.temp) >= 0 ? p.temp : 'Morno',
-      stage: 'novo', value: Number(p.value || 0), unit: '/mês', nextDate: due, nextStep: p.notes || 'Qualificar lead'
+      stage: p.startHour != null ? 'diagnostico' : 'novo',
+      value: Number(p.value || 0), unit: '/mês', nextDate: due, nextStep: p.notes || 'Qualificar lead'
     }, origem);
     return `💼 Lead salvo no CRM (${r.id})!\n📌 ${p.title}\n🏢 ${front} · ${p.temp || 'Morno'} · Retorno ${fmtDateBRGs_(due)}`;
   }
@@ -992,4 +1192,23 @@ function salvarItemClassificado_(p, origem) {
     stage: (p.type === 'Follow-up' || assignee !== 'Comigo') ? 'waiting' : 'inbox'
   }, origem);
   return `✅ Demanda criada (${r.id})!\n📌 ${p.title}\n🏢 ${front} · 👤 ${assignee} · 📅 ${fmtDateBRGs_(due)}`;
+}
+
+/**
+ * Opcional: execute 1 vez no editor se quiser receber automaticamente todo dia útil
+ * às 07h30 no Telegram o resumo da sua agenda + Top 3 + cobranças!
+ */
+function ativarResumoMatinalTelegram() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'dispararResumoMatinal_') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('dispararResumoMatinal_').timeBased().atHour(7).nearMinute(30).everyDays(1).create();
+  return 'Resumo matinal das 07h30 ativado!';
+}
+
+function dispararResumoMatinal_() {
+  const dow = dataMeioDiaBR_(0).getDay();
+  if (dow === 0 || dow === 6) return; // Pula sábado e domingo
+  const chatId = String(PropertiesService.getScriptProperties().getProperty('TELEGRAM_ALLOWED_CHAT_ID') || '').trim();
+  if (chatId) enviarMensagemTelegram_(chatId, '☀️ Bom dia, Mateus!\n\n' + resumoHojeTelegram_());
 }
