@@ -304,8 +304,19 @@
     box-shadow: inset 0 0 0 1.5px rgba(59, 130, 246, 0.45), 0 8px 24px -8px rgba(59, 130, 246, 0.18);
   }
   .cal-drop-over {
-    background: rgba(59, 130, 246, 0.14) !important;
+    background: rgba(59, 130, 246, 0.16) !important;
     box-shadow: inset 0 0 0 1.5px rgba(59, 130, 246, 0.55);
+  }
+  .cal-event-card {
+    position: absolute;
+    z-index: 12;
+    overflow: hidden;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+  }
+  .cal-event-card:hover {
+    z-index: 20;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.22);
   }
 
   /* Filter Chips */
@@ -1162,7 +1173,9 @@ const CRM_STAGES = [
   { id: 'fechado',     title: 'Fechado' }
 ];
 
-const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+const DEFAULT_START_HOUR = 8;
+const DEFAULT_END_HOUR = 18; // Última linha visível por padrão (18:00-19:00); expande automaticamente se houver eventos fora dessa faixa
+const CAL_ROW_HEIGHT = 60; // 1px por minuto -> blocos proporcionais exatos
 
 const ASSIGNEES = [
   { id: 'Comigo',    label: '⚡ Comigo' },
@@ -1274,6 +1287,7 @@ const STATE = {
   activeEvent: null,
   dragInfo: null,
   busyIds: new Set(),
+  queuedWrites: new Map(),
   pendingWrites: 0,
   apiUrl: DEFAULT_API_URL,
   apiPin: '',
@@ -1381,9 +1395,9 @@ window.addEventListener('resize', updateNavPill);
 function populateHourSelect() {
   const sel = document.getElementById('slotHour');
   let opts = '';
-  for (let h = 8; h <= 17; h++) {
+  for (let h = 7; h <= 20; h++) {
     opts += `<option value="${h * 60}">${String(h).padStart(2, '0')}:00</option>`;
-    opts += `<option value="${h * 60 + 30}">${String(h).padStart(2, '0')}:30</option>`;
+    if (h < 20) opts += `<option value="${h * 60 + 30}">${String(h).padStart(2, '0')}:30</option>`;
   }
   sel.innerHTML = opts;
 }
@@ -1459,10 +1473,22 @@ async function syncFromGoogle(silent) {
 
 async function pushToGoogle(payload, lockKey) {
   if (!STATE.apiPin) { openConnectModal(); return; }
-  if (lockKey && STATE.busyIds.has(lockKey)) return;
+  // Protege contra clique em processo recém-criado antes de receber o ID real do Google
+  if (payload && payload.item && String(payload.item.id || '').startsWith('TMP-')) {
+    showToast('Aguarde 1s, finalizando salvamento inicial...');
+    return;
+  }
+  if (lockKey && STATE.busyIds.has(lockKey)) {
+    // Em vez de descartar cliques rápidos (ex: 2 itens no checklist), guarda o estado mais recente na fila
+    if (payload && (payload.action === 'update_task' || payload.action === 'update_lead')) {
+      STATE.queuedWrites.set(lockKey, JSON.parse(JSON.stringify(payload)));
+    }
+    return;
+  }
   if (lockKey) STATE.busyIds.add(lockKey);
   STATE.pendingWrites++;
   document.getElementById('connStatusLabel').textContent = 'Salvando...';
+  let hasQueued = false;
   try {
     const res = await fetch(STATE.apiUrl, {
       method: 'POST',
@@ -1473,8 +1499,16 @@ async function pushToGoogle(payload, lockKey) {
     if (!json.ok) {
       showToast('Erro ao salvar: ' + (json.error || ''));
       await syncFromGoogle(true);
-    } else if (STATE.pendingWrites === 1) {
-      await syncFromGoogle(true);
+    } else {
+      if (payload && payload.action === 'quick_add' && json.data && json.data.summary) {
+        const firstLine = String(json.data.summary).split('\n').filter(Boolean).slice(0, 2).join(' · ');
+        showToast(firstLine);
+      }
+      if (lockKey && STATE.queuedWrites.has(lockKey)) {
+        hasQueued = true;
+      } else if (STATE.pendingWrites === 1) {
+        await syncFromGoogle(true);
+      }
     }
   } catch (err) {
     showToast('Falha ao salvar: ' + err.message);
@@ -1482,6 +1516,11 @@ async function pushToGoogle(payload, lockKey) {
   } finally {
     STATE.pendingWrites = Math.max(0, STATE.pendingWrites - 1);
     if (lockKey) STATE.busyIds.delete(lockKey);
+    if (hasQueued && lockKey) {
+      const nextPayload = STATE.queuedWrites.get(lockKey);
+      STATE.queuedWrites.delete(lockKey);
+      pushToGoogle(nextPayload, lockKey);
+    }
   }
 }
 
@@ -1539,13 +1578,50 @@ function renderTabs() {
   requestAnimationFrame(updateNavPill);
 }
 
-/* AGENDA COM AGULHA AO VIVO DA HORA ATUAL */
+/* Calcula colunas lado a lado para eventos que realmente se sobrepõem */
+function layoutDayEvents(dayEvents) {
+  const sorted = [...dayEvents].sort((a, b) => (a.startMin - b.startMin) || ((b.endMin - b.startMin) - (a.endMin - a.startMin)));
+  const clusters = [];
+  let current = [];
+  let clusterEnd = -1;
+  sorted.forEach(ev => {
+    if (!current.length || ev.startMin < clusterEnd) {
+      current.push(ev);
+      clusterEnd = Math.max(clusterEnd, ev.endMin);
+    } else {
+      clusters.push(current);
+      current = [ev];
+      clusterEnd = ev.endMin;
+    }
+  });
+  if (current.length) clusters.push(current);
+
+  const placed = [];
+  clusters.forEach(group => {
+    const colEnds = [];
+    const groupPlaced = [];
+    group.forEach(ev => {
+      let col = colEnds.findIndex(end => end <= ev.startMin);
+      if (col < 0) { col = colEnds.length; colEnds.push(ev.endMin); }
+      else { colEnds[col] = ev.endMin; }
+      groupPlaced.push({ ev, col });
+    });
+    const totalCols = Math.max(1, colEnds.length);
+    groupPlaced.forEach(p => {
+      const hasConflict = group.some(other => other !== p.ev && eventsOverlap(p.ev, other));
+      placed.push({ ev: p.ev, col: p.col, totalCols, hasConflict });
+    });
+  });
+  return placed;
+}
+
+/* AGENDA CONTÍNUA POR MINUTO COM AGULHA AO VIVO E DROP DE 30 EM 30 MIN */
 function renderCalendar() {
   const box = document.getElementById('calendarContainer');
   const today = getTodayISO();
   const now = new Date();
-  const nowHour = now.getHours();
-  const nowMinPct = Math.min(100, Math.max(0, (now.getMinutes() / 60) * 100));
+  const nowTotalMin = now.getHours() * 60 + now.getMinutes();
+  const nowClock = fmtMin(nowTotalMin);
   const weekDays = buildWeekDays(STATE.weekOffset);
 
   const rangeTitle = STATE.weekOffset === 0
@@ -1560,7 +1636,26 @@ function renderCalendar() {
 
   const dayObj = STATE.weekOffset === 0 ? getTodayDayObj() : weekDays[0];
   const visibleDays = STATE.calMode === 'dia' ? [dayObj] : weekDays;
+  const visibleIsoSet = new Set(visibleDays.map(d => d.iso));
   const colsClass = STATE.calMode === 'dia' ? 'grid-cols-[58px_1fr]' : 'grid-cols-[58px_repeat(5,minmax(130px,1fr))]';
+
+  // Expande automaticamente a grade se houver compromissos antes das 08h ou depois das 18h
+  const visibleTimed = STATE.events.filter(e => !e.allDay && visibleIsoSet.has(e.date));
+  let startHour = DEFAULT_START_HOUR;
+  let endHour = DEFAULT_END_HOUR;
+  visibleTimed.forEach(ev => {
+    const sH = Math.floor(ev.startMin / 60);
+    const eH = Math.ceil(ev.endMin / 60) - 1;
+    if (sH < startHour) startHour = Math.max(0, sH);
+    if (eH > endHour) endHour = Math.min(23, eH);
+  });
+  const hoursList = [];
+  for (let h = startHour; h <= endHour; h++) hoursList.push(h);
+  const gridStartMin = startHour * 60;
+  const gridEndMin = (endHour + 1) * 60;
+  const totalHeight = hoursList.length * CAL_ROW_HEIGHT;
+  const showNowGlobal = visibleDays.some(d => d.iso === today) && nowTotalMin >= gridStartMin && nowTotalMin <= gridEndMin;
+  const nowTopPx = ((nowTotalMin - gridStartMin) / 60) * CAL_ROW_HEIGHT;
 
   const hasAnyAllDay = visibleDays.some(d => STATE.events.some(e => e.allDay && e.date === d.iso));
 
@@ -1593,58 +1688,79 @@ function renderCalendar() {
     html += `</div>`;
   }
 
-  HOURS.forEach(hr => {
-    const slotStart = hr * 60;
-    const slotEnd = (hr + 1) * 60;
+  // Corpo contínuo da agenda: 1 coluna de horas + 1 coluna por dia com blocos posicionados no minuto exato
+  html += `<div class="grid ${colsClass}">`;
+
+  // Eixo de horas
+  html += `<div class="relative border-r bd-sub select-none" style="height:${totalHeight}px;">`;
+  hoursList.forEach((hr, i) => {
     const label = String(hr).padStart(2, '0') + ':00';
-    const isNowRow = visibleDays.some(d => d.iso === today) && nowHour === hr;
-    const nowClock = fmtMin(nowHour * 60 + now.getMinutes());
+    html += `<div class="absolute left-0 right-0 flex items-start justify-center pt-1.5 font-num text-[11px] tx-3 ${i > 0 ? 'border-t' : ''}" style="top:${i * CAL_ROW_HEIGHT}px;height:${CAL_ROW_HEIGHT}px;border-color:var(--grid-line);">${label}</div>`;
+  });
+  if (showNowGlobal) {
+    html += `<span class="time-axis-pill font-num" style="top:${nowTopPx}px">${nowClock}</span>`;
+  }
+  html += `</div>`;
 
-    html += `<div class="grid ${colsClass} border-b last:border-b-0" style="border-color: var(--grid-line);">
-      <div class="relative p-2 text-center font-num text-[11px] tx-3 border-r bd-sub flex items-start justify-center pt-2">
-        ${label}
-        ${isNowRow ? `<span class="time-axis-pill font-num" style="top:${nowMinPct}%">${nowClock}</span>` : ''}
-      </div>`;
+  // Colunas dos dias
+  visibleDays.forEach(day => {
+    const isToday = day.iso === today;
+    const dayTimed = STATE.events.filter(e => !e.allDay && e.date === day.iso);
+    const placed = layoutDayEvents(dayTimed);
 
-    visibleDays.forEach(day => {
-      const isToday = day.iso === today;
-      const showNeedle = isToday && nowHour === hr;
-      const needleHtml = showNeedle ? `<div class="time-needle" style="top:${nowMinPct}%" title="Agora: ${nowClock}"></div>` : '';
-      const dayTimed = STATE.events.filter(e => !e.allDay && e.date === day.iso);
-      const covering = dayTimed.filter(e => e.startMin < slotEnd && e.endMin > slotStart);
+    html += `<div class="relative border-r last:border-r-0 bd-sub" style="height:${totalHeight}px;${isToday ? 'background: var(--today-col);' : ''}">`;
 
-      if (covering.length) {
-        html += `<div data-drop-kind="event" data-drop-date="${day.iso}" data-drop-hour="${hr}" class="cal-drop-cell relative p-1 border-r last:border-r-0 bd-sub space-y-1 min-h-[48px] transition" style="${isToday ? 'background: var(--today-col);' : ''}">
-          <div class="cal-half-line"></div>
-          ${needleHtml}
-          ${covering.map(ev => {
-            const idx = STATE.events.indexOf(ev);
-            const isStartSlot = ev.startMin >= slotStart && ev.startMin < slotEnd;
-            const hasRealConflict = covering.some(other => other !== ev && eventsOverlap(ev, other));
-            const canDrag = !ev.allDay && !ev.readonly;
-            return `
-              <button type="button" ${canDrag ? `draggable="true" data-drag-kind="event" data-drag-idx="${idx}"` : ''} data-open-event="${idx}" class="relative z-10 w-full text-left cal-${ev.front || 'Particular'} rounded-lg px-2 py-1.5 transition hover:-translate-y-0.5 ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${isStartSlot ? '' : 'opacity-70'}">
-                <div class="font-semibold tx-1 leading-tight truncate">${isStartSlot ? esc(ev.title) : '↳ ' + esc(ev.title)}</div>
-                <div class="font-num text-[10px] tx-2 mt-0.5">${fmtMin(ev.startMin)}–${fmtMin(ev.endMin)}</div>
-                ${hasRealConflict ? '<div class="text-[10px] font-bold text-red-500 mt-0.5">⚡ Conflito</div>' : ''}
-              </button>
-            `;
-          }).join('')}
-        </div>`;
-      } else {
-        html += `<div data-drop-kind="event" data-drop-date="${day.iso}" data-drop-hour="${hr}" class="cal-drop-cell relative p-1 border-r last:border-r-0 bd-sub min-h-[48px] transition" style="${isToday ? 'background: var(--today-col);' : ''}">
-          <div class="cal-half-line"></div>
-          ${needleHtml}
-          <button data-slot-date="${day.iso}" data-slot-hour="${hr}" class="relative z-10 group w-full h-full min-h-[38px] rounded-lg hover:bg-emerald-500/10 text-[11px] font-semibold text-transparent hover:text-emerald-500 transition cursor-pointer flex items-center justify-center">
-            <span class="font-num">+ ${label}</span>
-          </button>
-        </div>`;
-      }
+    // Zonas clicáveis e de drop a cada 30 minutos (:00 e :30)
+    hoursList.forEach((hr, i) => {
+      const topHour = i * CAL_ROW_HEIGHT;
+      const halfH = CAL_ROW_HEIGHT / 2;
+      const m0 = hr * 60;
+      const m30 = hr * 60 + 30;
+      html += `
+        <div data-drop-kind="event" data-drop-date="${day.iso}" data-drop-min="${m0}" class="cal-drop-cell absolute left-0 right-0 ${i > 0 ? 'border-t' : ''} transition" style="top:${topHour}px;height:${halfH}px;border-color:var(--grid-line);">
+          <button type="button" data-slot-date="${day.iso}" data-slot-min="${m0}" class="w-full h-full flex items-center justify-center text-[10px] font-num font-semibold text-transparent hover:text-emerald-500 hover:bg-emerald-500/10 transition cursor-pointer">+ ${fmtMin(m0)}</button>
+        </div>
+        <div data-drop-kind="event" data-drop-date="${day.iso}" data-drop-min="${m30}" class="cal-drop-cell absolute left-0 right-0 border-t border-dashed transition" style="top:${topHour + halfH}px;height:${halfH}px;border-color:var(--grid-half);">
+          <button type="button" data-slot-date="${day.iso}" data-slot-min="${m30}" class="w-full h-full flex items-center justify-center text-[10px] font-num font-semibold text-transparent hover:text-emerald-500 hover:bg-emerald-500/10 transition cursor-pointer">+ ${fmtMin(m30)}</button>
+        </div>
+      `;
     });
+
+    // Agulha vermelha da hora atual
+    if (isToday && showNowGlobal) {
+      html += `<div class="time-needle" style="top:${nowTopPx}px" title="Agora: ${nowClock}"></div>`;
+    }
+
+    // Cartões contínuos dos eventos (1 único cartão por evento!)
+    placed.forEach(({ ev, col, totalCols, hasConflict }) => {
+      const idx = STATE.events.indexOf(ev);
+      const clampedStart = Math.max(gridStartMin, ev.startMin);
+      const clampedEnd = Math.min(gridEndMin, Math.max(ev.endMin, ev.startMin + 25));
+      if (clampedEnd <= clampedStart) return;
+      const topPx = ((clampedStart - gridStartMin) / 60) * CAL_ROW_HEIGHT + 2;
+      const heightPx = Math.max(26, ((clampedEnd - clampedStart) / 60) * CAL_ROW_HEIGHT - 4);
+      const widthPct = 100 / totalCols;
+      const leftPct = col * widthPct;
+      const canDrag = !ev.allDay && !ev.readonly;
+      const isCompact = heightPx < 44;
+
+      html += `
+        <button type="button" ${canDrag ? `draggable="true" data-drag-kind="event" data-drag-idx="${idx}"` : ''} data-open-event="${idx}"
+          class="cal-event-card text-left cal-${ev.front || 'Particular'} rounded-lg px-2 ${isCompact ? 'py-0.5' : 'py-1.5'} ${canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}"
+          style="top:${topPx}px;height:${heightPx}px;left:calc(${leftPct}% + 3px);width:calc(${widthPct}% - 6px);">
+          <div class="font-semibold tx-1 leading-tight truncate ${isCompact ? 'text-[11px]' : 'text-xs'}">${esc(ev.title)}</div>
+          <div class="font-num text-[10px] tx-2 ${isCompact ? '' : 'mt-0.5'} flex items-center gap-1.5 truncate">
+            <span>${fmtMin(ev.startMin)}–${fmtMin(ev.endMin)}</span>
+            ${hasConflict ? '<span class="font-bold text-red-500">⚡ Conflito</span>' : ''}
+          </div>
+        </button>
+      `;
+    });
+
     html += `</div>`;
   });
 
-  html += `</div>`;
+  html += `</div></div>`;
   box.innerHTML = html;
   bindCalendarDrag();
 }
@@ -2147,9 +2263,9 @@ function bindCalendarDrag() {
       const ev = STATE.events[info.idx];
       if (!ev) return;
       const newDate = cell.dataset.dropDate;
-      const newHour = Number(cell.dataset.dropHour);
+      const newStartMin = cell.dataset.dropMin != null ? Number(cell.dataset.dropMin) : (Number(cell.dataset.dropHour) * 60);
+      const newHour = Math.floor(newStartMin / 60);
       const dur = Math.max(30, ev.endMin - ev.startMin);
-      const newStartMin = newHour * 60;
       if (ev.date === newDate && ev.startMin === newStartMin) return;
 
       ev.date = newDate;
@@ -2419,7 +2535,11 @@ document.addEventListener('click', (e) => {
   if (evBtn) { openEventModal(Number(evBtn.dataset.openEvent)); return; }
 
   const slotBtn = e.target.closest('[data-slot-date]');
-  if (slotBtn) { openSlotModal(slotBtn.dataset.slotDate, Number(slotBtn.dataset.slotHour) * 60); return; }
+  if (slotBtn) {
+    const startMin = slotBtn.dataset.slotMin != null ? Number(slotBtn.dataset.slotMin) : (Number(slotBtn.dataset.slotHour) * 60);
+    openSlotModal(slotBtn.dataset.slotDate, startMin);
+    return;
+  }
 
   const quickDone = e.target.closest('[data-quick-done]');
   if (quickDone) {
@@ -2550,9 +2670,9 @@ document.addEventListener('click', (e) => {
   if (openEl) { openCardModal(openEl.dataset.open); return; }
 });
 
-document.getElementById('btnViewKanban').addEventListener('click', () => { STATE.taskSubMode = 'kanban'; renderTasksSection(); bindDragAndDrop(); });
-document.getElementById('btnViewFollowups').addEventListener('click', () => { STATE.taskSubMode = 'followups'; renderTasksSection(); });
-document.getElementById('btnViewProcesses').addEventListener('click', () => { STATE.taskSubMode = 'processes'; renderTasksSection(); });
+document.getElementById('btnViewKanban').addEventListener('click', () => { STATE.taskSubMode = 'kanban'; renderTabs(); renderTasksSection(); bindDragAndDrop(); });
+document.getElementById('btnViewFollowups').addEventListener('click', () => { STATE.taskSubMode = 'followups'; renderTabs(); renderTasksSection(); });
+document.getElementById('btnViewProcesses').addEventListener('click', () => { STATE.taskSubMode = 'processes'; renderTabs(); renderTasksSection(); });
 document.getElementById('btnOpenNewProcess').addEventListener('click', () => openNewProcessModal('Abertura'));
 
 document.getElementById('addStepBtn').addEventListener('click', () => {
@@ -2608,7 +2728,7 @@ document.getElementById('calBtnSemana').addEventListener('click', () => { STATE.
 document.getElementById('calPrevWeek').addEventListener('click', () => { STATE.weekOffset = Math.max(-1, STATE.weekOffset - 1); renderCalendar(); });
 document.getElementById('calResetWeek').addEventListener('click', () => { STATE.weekOffset = 0; renderCalendar(); });
 document.getElementById('calNextWeek').addEventListener('click', () => { STATE.weekOffset = Math.min(2, STATE.weekOffset + 1); renderCalendar(); });
-document.getElementById('toggleLostLeads').addEventListener('click', () => { STATE.showLostLeads = !STATE.showLostLeads; renderCRM(); });
+document.getElementById('toggleLostLeads').addEventListener('click', () => { STATE.showLostLeads = !STATE.showLostLeads; renderCRM(); bindDragAndDrop(); });
 
 document.getElementById('quickForm').addEventListener('submit', (e) => {
   e.preventDefault();
