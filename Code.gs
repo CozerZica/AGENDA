@@ -91,7 +91,8 @@ function doPost(e) {
       case 'cobrei_lead':  res = cobreiLead_(body.id, body.origem || 'Web'); break;
       case 'delete_lead':  res = excluirLinha_(CONFIG.SHEET_CRM, body.id, 'CRM EXCLUIDO', body.origem || 'Web'); break;
       case 'add_event':    res = criarEventoAgenda_(body.event || {}, body.origem || 'Web'); break;
-      case 'move_event':   res = moverEventoAgenda_(body.event || {}, body.origem || 'Web'); break;
+      case 'move_event':
+      case 'update_event': res = moverEventoAgenda_(body.event || {}, body.origem || 'Web'); break;
       case 'delete_event': res = excluirEventoAgenda_(body.event || {}, body.origem || 'Web'); break;
       default: return json_({ ok: false, error: 'Ação desconhecida: ' + a });
     }
@@ -479,7 +480,8 @@ function criarEventoAgenda_(ev, origem) {
   const ini = dataHoraBR_(String(ev.date), startMin);
   const fim = new Date(ini.getTime() + durationMin * 60 * 1000);
   const created = cal.createEvent(String(ev.title || 'Reunião'), ini, fim, {
-    description: String(ev.description || '')
+    description: String(ev.description || ''),
+    location: String(ev.location || '')
   });
   log_('AGENDADO', 'CAL', ev.title, ev.front, `${ev.date} ${Math.floor(startMin / 60)}:${String(startMin % 60).padStart(2, '0')} (${durationMin}min)`, origem);
   return { ok: true, id: created.getId(), date: ev.date, startMin };
@@ -492,21 +494,29 @@ function validarAgendaGravavel_(calendarId) {
 }
 
 function moverEventoAgenda_(ev, origem) {
-  if (!ev.id || !ev.calendarId || !ev.date) throw new Error('Dados do evento incompletos para remarcar.');
+  if (!ev.id || !ev.calendarId) throw new Error('Dados do evento incompletos para atualizar.');
   validarAgendaGravavel_(ev.calendarId);
   const cal = CalendarApp.getCalendarById(ev.calendarId);
   if (!cal) throw new Error('Agenda não encontrada.');
   const target = cal.getEventById(ev.id);
   if (!target) throw new Error('Compromisso não encontrado na agenda.');
-  const origDurMs = Math.max(15 * 60 * 1000, target.getEndTime().getTime() - target.getStartTime().getTime());
-  const durMs = ev.durationMin ? Math.max(15, Number(ev.durationMin)) * 60 * 1000 : origDurMs;
-  const startMin = ev.startMin != null ? Number(ev.startMin) : (Number(ev.hour || 9) * 60);
-  const ini = dataHoraBR_(String(ev.date), startMin);
-  const fim = new Date(ini.getTime() + durMs);
-  if (ev.title) target.setTitle(String(ev.title));
-  target.setTime(ini, fim);
-  log_('AGENDA REMARCADO', 'CAL', target.getTitle(), ev.front || 'Particular', `${ev.date} às ${Math.floor(startMin / 60)}:${String(startMin % 60).padStart(2, '0')}`, origem);
-  return { ok: true, id: ev.id, date: ev.date, startMin };
+  if (ev.title != null && String(ev.title).trim()) target.setTitle(String(ev.title).trim());
+  if (ev.description != null) target.setDescription(String(ev.description));
+  if (ev.location != null) target.setLocation(String(ev.location).trim());
+  let startMin = null;
+  if (ev.date && !target.isAllDayEvent()) {
+    const origDurMs = Math.max(15 * 60 * 1000, target.getEndTime().getTime() - target.getStartTime().getTime());
+    const durMs = ev.durationMin ? Math.max(15, Number(ev.durationMin)) * 60 * 1000 : origDurMs;
+    startMin = ev.startMin != null ? Number(ev.startMin) : (Number(ev.hour || 9) * 60);
+    const ini = dataHoraBR_(String(ev.date), startMin);
+    const fim = new Date(ini.getTime() + durMs);
+    target.setTime(ini, fim);
+  }
+  const detalhe = startMin != null
+    ? `${ev.date} às ${Math.floor(startMin / 60)}:${String(startMin % 60).padStart(2, '0')}`
+    : 'Detalhes atualizados';
+  log_(ev.description != null ? 'AGENDA EDITADO' : 'AGENDA REMARCADO', 'CAL', target.getTitle(), ev.front || 'Particular', detalhe, origem);
+  return { ok: true, id: ev.id, date: ev.date || '', startMin };
 }
 
 function excluirEventoAgenda_(ev, origem) {

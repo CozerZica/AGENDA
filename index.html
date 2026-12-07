@@ -1081,6 +1081,10 @@
             <option value="Particular">Pessoal Mateus (Amarelo)</option>
           </select>
         </div>
+        <div>
+          <label class="block font-semibold tx-2 mb-1">Detalhes / Pauta da reunião (opcional)</label>
+          <textarea id="slotDescription" rows="3" placeholder="Ex: Pauta, documentos para levar, pontos a definir..." class="inp w-full px-3 py-2 text-xs"></textarea>
+        </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button id="cancelSlotModal" class="btn-ghost px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer">Cancelar</button>
@@ -1089,21 +1093,53 @@
     </div>
   </div>
 
-  <!-- Modal Detalhes Evento da Agenda -->
+  <!-- Modal Detalhes / Edição de Evento da Agenda -->
   <div id="eventModal" class="fixed inset-0 bg-black/55 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
     <div class="modal-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
       <div class="flex items-start justify-between gap-3">
-        <div>
+        <div class="flex-1 min-w-0">
           <span id="evFrontBadge" class="inline-block text-xs font-bold px-2.5 py-0.5 rounded-full mb-1.5"></span>
-          <h3 id="evTitle" class="text-base font-bold tx-1"></h3>
-          <p id="evTimeMeta" class="font-num text-xs tx-2 mt-0.5"></p>
+          <input id="evTitleInput" type="text" class="inp w-full px-3 py-1.5 text-sm font-bold tx-1" placeholder="Título do compromisso">
         </div>
         <button id="closeEventModal" class="tx-3 hover:opacity-80 text-xl font-bold px-2 cursor-pointer">&times;</button>
       </div>
-      <div id="evDetailsBox" class="text-xs tx-2 surf-2 rounded-xl p-3 space-y-1.5"></div>
-      <div class="flex items-center justify-between pt-2">
-        <button id="evDeleteBtn" class="hidden px-3 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-500 text-xs font-semibold cursor-pointer transition">Excluir da Agenda</button>
-        <button id="evCloseBtn" class="btn-primary ml-auto px-3.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">Fechar</button>
+      <div id="evTimeGrid" class="grid grid-cols-3 gap-2 text-xs">
+        <div>
+          <label class="block font-semibold tx-2 mb-1">Data</label>
+          <input id="evDateInput" type="date" class="inp font-num w-full px-2 py-1.5 text-xs">
+        </div>
+        <div>
+          <label class="block font-semibold tx-2 mb-1">Início</label>
+          <select id="evHourInput" class="inp font-num w-full px-2 py-1.5 text-xs"></select>
+        </div>
+        <div>
+          <label class="block font-semibold tx-2 mb-1">Duração</label>
+          <select id="evDurationInput" class="inp w-full px-2 py-1.5 text-xs">
+            <option value="30">30 min</option>
+            <option value="60">1 hora</option>
+            <option value="90">1h30</option>
+            <option value="120">2 horas</option>
+            <option value="180">3 horas</option>
+          </select>
+        </div>
+      </div>
+      <div class="text-xs">
+        <div class="flex items-center justify-between mb-1">
+          <label class="font-semibold tx-2">Local ou Link (Meet / Zoom)</label>
+          <a id="evQuickLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-[11px] font-semibold text-blue-500 hover:underline">Abrir link ↗</a>
+        </div>
+        <input id="evLocationInput" type="text" placeholder="Ex: Google Meet, Escritório, Prefeitura..." class="inp w-full px-3 py-1.5 text-xs">
+      </div>
+      <div class="text-xs">
+        <label class="block font-semibold tx-2 mb-1">Detalhes / Pauta da reunião</label>
+        <textarea id="evDescInput" rows="4" placeholder="Anote o que fazer, pauta da reunião, documentos ou próximos passos..." class="inp w-full px-3 py-2 text-xs leading-relaxed"></textarea>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-2">
+        <button id="evDeleteBtn" class="hidden px-3 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-500 text-xs font-semibold cursor-pointer transition">Excluir</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="evCloseBtn" class="btn-ghost px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">Fechar</button>
+          <button id="evSaveBtn" class="btn-primary px-4 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">Salvar na Agenda</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1393,13 +1429,14 @@ function updateNavPill() {
 window.addEventListener('resize', updateNavPill);
 
 function populateHourSelect() {
-  const sel = document.getElementById('slotHour');
   let opts = '';
   for (let h = 7; h <= 20; h++) {
     opts += `<option value="${h * 60}">${String(h).padStart(2, '0')}:00</option>`;
     if (h < 20) opts += `<option value="${h * 60 + 30}">${String(h).padStart(2, '0')}:30</option>`;
   }
-  sel.innerHTML = opts;
+  document.getElementById('slotHour').innerHTML = opts;
+  const evSel = document.getElementById('evHourInput');
+  if (evSel) evSel.innerHTML = opts;
 }
 
 function populateAssigneeSelects() {
@@ -1751,6 +1788,7 @@ function renderCalendar() {
           <div class="font-semibold tx-1 leading-tight truncate ${isCompact ? 'text-[11px]' : 'text-xs'}">${esc(ev.title)}</div>
           <div class="font-num text-[10px] tx-2 ${isCompact ? '' : 'mt-0.5'} flex items-center gap-1.5 truncate">
             <span>${fmtMin(ev.startMin)}–${fmtMin(ev.endMin)}</span>
+            ${ev.description && ev.description.trim() ? '<span title="Tem detalhes/pauta">📝</span>' : ''}
             ${hasConflict ? '<span class="font-bold text-red-500">⚡ Conflito</span>' : ''}
           </div>
         </button>
@@ -2431,6 +2469,7 @@ function openSlotModal(dateIso, startMin) {
   document.getElementById('slotDate').value = dateIso || getTodayISO();
   document.getElementById('slotHour').value = String(startMin != null ? startMin : 540);
   document.getElementById('slotDuration').value = '60';
+  document.getElementById('slotDescription').value = '';
   const m = document.getElementById('slotModal');
   m.classList.remove('hidden'); m.classList.add('flex');
   setTimeout(() => document.getElementById('slotTitle').focus(), 60);
@@ -2440,26 +2479,63 @@ function openEventModal(idx) {
   const ev = STATE.events[idx];
   if (!ev) return;
   STATE.activeEvent = ev;
+  const frontLabel = (FRONTS[ev.front] || FRONTS.Particular).label;
+  const calSuffix = ev.calendarName && ev.calendarName.toLowerCase() !== frontLabel.toLowerCase() ? ` · ${ev.calendarName}` : '';
   const badge = document.getElementById('evFrontBadge');
   badge.className = `badge-${ev.front} inline-block text-xs font-bold px-2.5 py-0.5 rounded-full mb-1.5`;
-  badge.textContent = (FRONTS[ev.front] || FRONTS.Particular).label + (ev.calendarName ? ` · ${ev.calendarName}` : '');
-  document.getElementById('evTitle').textContent = ev.title;
-  document.getElementById('evTimeMeta').textContent = ev.allDay
-    ? `${fmtDateBR(ev.date)} · Dia inteiro`
-    : `${fmtDateBR(ev.date)} · ${fmtMin(ev.startMin)} – ${fmtMin(ev.endMin)}`;
+  badge.textContent = frontLabel + calSuffix;
 
-  const lines = [];
-  if (ev.location) lines.push(`<div><strong>Local:</strong> ${esc(ev.location)}</div>`);
-  if (ev.description) {
-    const safeDesc = esc(ev.description).replace(/(https?:\/\/[^\s<&"']+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-blue-500 underline break-all">$1</a>');
-    lines.push(`<div class="whitespace-pre-wrap">${safeDesc}</div>`);
+  const canEdit = Boolean(ev.id && ev.calendarId && !ev.readonly);
+  const titleEl = document.getElementById('evTitleInput');
+  const dateEl = document.getElementById('evDateInput');
+  const hourEl = document.getElementById('evHourInput');
+  const durEl = document.getElementById('evDurationInput');
+  const locEl = document.getElementById('evLocationInput');
+  const descEl = document.getElementById('evDescInput');
+
+  titleEl.value = ev.title || '';
+  dateEl.value = ev.date || getTodayISO();
+
+  // Garante que o horário exato do evento exista no select mesmo se não for múltiplo de 30min
+  const startVal = String(ev.startMin != null ? ev.startMin : 540);
+  if (!Array.from(hourEl.options).some(o => o.value === startVal)) {
+    const opt = document.createElement('option');
+    opt.value = startVal;
+    opt.textContent = fmtMin(Number(startVal));
+    hourEl.appendChild(opt);
   }
-  if (!lines.length) lines.push('<div class="tx-3">Sem detalhes adicionais neste compromisso.</div>');
-  document.getElementById('evDetailsBox').innerHTML = lines.join('');
+  hourEl.value = startVal;
 
-  document.getElementById('evDeleteBtn').classList.toggle('hidden', !ev.id || !ev.calendarId || ev.readonly);
+  const dur = Math.max(30, (ev.endMin || (ev.startMin + 60)) - (ev.startMin || 0));
+  const durVal = String(dur);
+  if (!Array.from(durEl.options).some(o => o.value === durVal)) {
+    const opt = document.createElement('option');
+    opt.value = durVal;
+    opt.textContent = `${dur} min`;
+    durEl.appendChild(opt);
+  }
+  durEl.value = durVal;
+
+  locEl.value = ev.location || '';
+  descEl.value = ev.description || '';
+
+  const linkMatch = (String(ev.location || '') + ' ' + String(ev.description || '')).match(/https?:\/\/[^\s<>"']+/);
+  const qLink = document.getElementById('evQuickLink');
+  if (linkMatch) {
+    qLink.href = linkMatch[0];
+    qLink.classList.remove('hidden');
+  } else {
+    qLink.classList.add('hidden');
+  }
+
+  document.getElementById('evTimeGrid').classList.toggle('hidden', Boolean(ev.allDay));
+  [titleEl, dateEl, hourEl, durEl, locEl, descEl].forEach(el => { el.disabled = !canEdit; });
+  document.getElementById('evDeleteBtn').classList.toggle('hidden', !canEdit);
+  document.getElementById('evSaveBtn').classList.toggle('hidden', !canEdit);
+
   const m = document.getElementById('eventModal');
   m.classList.remove('hidden'); m.classList.add('flex');
+  if (canEdit) setTimeout(() => descEl.focus(), 60);
 }
 
 function openCardModal(id) {
@@ -2916,8 +2992,9 @@ document.getElementById('confirmSlotBtn').addEventListener('click', () => {
   const date = document.getElementById('slotDate').value || getTodayISO();
   const startMin = Number(document.getElementById('slotHour').value || 540);
   const durationMin = Number(document.getElementById('slotDuration').value || 60);
+  const description = document.getElementById('slotDescription').value.trim();
   if (!title) { showToast('Informe o título.'); return; }
-  const ev = { date, hour: Math.floor(startMin / 60), startMin, durationMin, title, front: document.getElementById('slotFront').value };
+  const ev = { date, hour: Math.floor(startMin / 60), startMin, durationMin, title, front: document.getElementById('slotFront').value, description };
   STATE.events.push(normalizeEvent({ ...ev, endMin: startMin + durationMin }));
   closeSlot();
   renderCalendar();
@@ -2928,6 +3005,44 @@ document.getElementById('confirmSlotBtn').addEventListener('click', () => {
 const closeEv = () => { STATE.activeEvent = null; document.getElementById('eventModal').classList.add('hidden'); document.getElementById('eventModal').classList.remove('flex'); };
 document.getElementById('closeEventModal').addEventListener('click', closeEv);
 document.getElementById('evCloseBtn').addEventListener('click', closeEv);
+document.getElementById('evSaveBtn').addEventListener('click', () => {
+  if (!STATE.activeEvent) return;
+  const ev = STATE.activeEvent;
+  if (!ev.id || !ev.calendarId || ev.readonly) { closeEv(); return; }
+  const newTitle = document.getElementById('evTitleInput').value.trim() || ev.title;
+  const newDate = document.getElementById('evDateInput').value || ev.date;
+  const newStartMin = Number(document.getElementById('evHourInput').value);
+  const newDurationMin = Math.max(15, Number(document.getElementById('evDurationInput').value || 60));
+  const newLocation = document.getElementById('evLocationInput').value.trim();
+  const newDesc = document.getElementById('evDescInput').value.trim();
+
+  ev.title = newTitle;
+  ev.location = newLocation;
+  ev.description = newDesc;
+  if (!ev.allDay) {
+    ev.date = newDate;
+    ev.hour = Math.floor(newStartMin / 60);
+    ev.startMin = newStartMin;
+    ev.endMin = newStartMin + newDurationMin;
+  }
+  closeEv();
+  renderCalendar();
+  showToast('Detalhes salvos no Google Agenda!');
+  pushToGoogle({
+    action: 'update_event',
+    event: {
+      id: ev.id,
+      calendarId: ev.calendarId,
+      front: ev.front,
+      title: ev.title,
+      date: ev.allDay ? undefined : ev.date,
+      startMin: ev.allDay ? undefined : ev.startMin,
+      durationMin: ev.allDay ? undefined : newDurationMin,
+      location: ev.location,
+      description: ev.description
+    }
+  }, 'editEv:' + ev.id);
+});
 document.getElementById('evDeleteBtn').addEventListener('click', () => {
   if (!STATE.activeEvent) return;
   const ev = STATE.activeEvent;
