@@ -500,23 +500,48 @@ function moverEventoAgenda_(ev, origem) {
   if (!cal) throw new Error('Agenda não encontrada.');
   const target = cal.getEventById(ev.id);
   if (!target) throw new Error('Compromisso não encontrado na agenda.');
-  if (ev.title != null && String(ev.title).trim()) target.setTitle(String(ev.title).trim());
-  if (ev.description != null) target.setDescription(String(ev.description));
-  if (ev.location != null) target.setLocation(String(ev.location).trim());
+
+  const finalTitle = (ev.title != null && String(ev.title).trim()) ? String(ev.title).trim() : target.getTitle();
+  const finalDesc = ev.description != null ? String(ev.description) : (target.getDescription() || '');
+  const finalLoc = ev.location != null ? String(ev.location).trim() : (target.getLocation() || '');
+  const isAllDay = target.isAllDayEvent();
+
   let startMin = null;
-  if (ev.date && !target.isAllDayEvent()) {
-    const origDurMs = Math.max(15 * 60 * 1000, target.getEndTime().getTime() - target.getStartTime().getTime());
+  let ini = target.getStartTime();
+  let fim = target.getEndTime();
+  if (ev.date && !isAllDay) {
+    const origDurMs = Math.max(15 * 60 * 1000, fim.getTime() - ini.getTime());
     const durMs = ev.durationMin ? Math.max(15, Number(ev.durationMin)) * 60 * 1000 : origDurMs;
     startMin = ev.startMin != null ? Number(ev.startMin) : (Number(ev.hour || 9) * 60);
-    const ini = dataHoraBR_(String(ev.date), startMin);
-    const fim = new Date(ini.getTime() + durMs);
-    target.setTime(ini, fim);
+    ini = dataHoraBR_(String(ev.date), startMin);
+    fim = new Date(ini.getTime() + durMs);
   }
+
+  // Se o usuário trocou a Agenda / Frente do compromisso, recria na agenda destino e remove da anterior
+  const destCfg = ev.front ? CONFIG.CALENDARS.find(c => !c.readonly && c.front === ev.front) : null;
+  if (destCfg && destCfg.id !== ev.calendarId) {
+    const destCal = CalendarApp.getCalendarById(destCfg.id);
+    if (!destCal) throw new Error('Agenda de destino não encontrada para frente: ' + ev.front);
+    const created = isAllDay
+      ? destCal.createAllDayEvent(finalTitle, ini, { description: finalDesc, location: finalLoc })
+      : destCal.createEvent(finalTitle, ini, fim, { description: finalDesc, location: finalLoc });
+    target.deleteEvent();
+    const detalhe = startMin != null
+      ? `Movido para ${destCfg.name} · ${ev.date} às ${Math.floor(startMin / 60)}:${String(startMin % 60).padStart(2, '0')}`
+      : `Movido para ${destCfg.name}`;
+    log_('AGENDA EDITADO', 'CAL', finalTitle, ev.front, detalhe, origem);
+    return { ok: true, id: created.getId(), calendarId: destCfg.id, date: ev.date || '', startMin };
+  }
+
+  target.setTitle(finalTitle);
+  if (ev.description != null) target.setDescription(finalDesc);
+  if (ev.location != null) target.setLocation(finalLoc);
+  if (ev.date && !isAllDay) target.setTime(ini, fim);
   const detalhe = startMin != null
     ? `${ev.date} às ${Math.floor(startMin / 60)}:${String(startMin % 60).padStart(2, '0')}`
     : 'Detalhes atualizados';
-  log_(ev.description != null ? 'AGENDA EDITADO' : 'AGENDA REMARCADO', 'CAL', target.getTitle(), ev.front || 'Particular', detalhe, origem);
-  return { ok: true, id: ev.id, date: ev.date || '', startMin };
+  log_(ev.description != null ? 'AGENDA EDITADO' : 'AGENDA REMARCADO', 'CAL', finalTitle, ev.front || 'Particular', detalhe, origem);
+  return { ok: true, id: ev.id, calendarId: ev.calendarId, date: ev.date || '', startMin };
 }
 
 function excluirEventoAgenda_(ev, origem) {

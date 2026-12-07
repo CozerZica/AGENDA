@@ -1124,6 +1124,16 @@
         </div>
       </div>
       <div class="text-xs">
+        <label class="block font-semibold tx-2 mb-1">Agenda / Frente</label>
+        <select id="evFrontInput" class="inp w-full px-2.5 py-1.5 text-xs">
+          <option value="SR">SR Contabilidade (Cinza)</option>
+          <option value="Otimize">Otimize (Verde)</option>
+          <option value="Sette">Consultoria Sette (Laranja)</option>
+          <option value="Reforma">Consultoria Reforma (Azul)</option>
+          <option value="Particular">Pessoal Mateus (Amarelo)</option>
+        </select>
+      </div>
+      <div class="text-xs">
         <div class="flex items-center justify-between mb-1">
           <label class="font-semibold tx-2">Local ou Link (Meet / Zoom)</label>
           <a id="evQuickLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-[11px] font-semibold text-blue-500 hover:underline">Abrir link ↗</a>
@@ -1325,6 +1335,8 @@ const STATE = {
   busyIds: new Set(),
   queuedWrites: new Map(),
   pendingWrites: 0,
+  lastSyncAt: 0,
+  syncing: false,
   apiUrl: DEFAULT_API_URL,
   apiPin: '',
   audit: [],
@@ -1466,6 +1478,14 @@ function openConnectModal() {
   setTimeout(() => document.getElementById('cfgPinInput').focus(), 60);
 }
 
+function hasOpenModal() {
+  return ['cardModal', 'leadModal', 'newTaskModal', 'newProcessModal', 'newLeadModal', 'slotModal', 'eventModal', 'connectModal', 'auditModal']
+    .some(id => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains('hidden');
+    });
+}
+
 async function syncFromGoogle(silent) {
   if (!STATE.apiPin) {
     document.getElementById('connStatusLabel').textContent = 'Informe o PIN';
@@ -1473,9 +1493,11 @@ async function syncFromGoogle(silent) {
     openConnectModal();
     return;
   }
-  document.getElementById('connStatusLabel').textContent = 'Sincronizando...';
+  if (STATE.syncing) return;
+  STATE.syncing = true;
+  if (!silent) document.getElementById('connStatusLabel').textContent = 'Sincronizando...';
   const sIcon = document.getElementById('syncIcon');
-  if (sIcon) sIcon.classList.add('animate-spin');
+  if (sIcon && !silent) sIcon.classList.add('animate-spin');
   try {
     // Envia PIN no corpo (POST) para não expor o PIN na URL; cai para GET apenas se o Apps Script ainda estiver na versão antiga
     let res = await fetch(STATE.apiUrl, {
@@ -1489,10 +1511,16 @@ async function syncFromGoogle(silent) {
       json = await res.json();
     }
     if (!json.ok) throw new Error(json.error || 'PIN incorreto ou erro no script');
+    // Evita sobrescrever a tela se o usuário abriu um modal ou começou a salvar enquanto o sync rodava
+    if (silent && (STATE.pendingWrites > 0 || STATE.dragInfo || hasOpenModal())) {
+      STATE.lastSyncAt = Date.now();
+      return;
+    }
     STATE.cards = Array.isArray(json.cards) ? json.cards : [];
     STATE.leads = Array.isArray(json.leads) ? json.leads : [];
     STATE.events = Array.isArray(json.events) ? json.events.map(normalizeEvent) : [];
     STATE.audit = Array.isArray(json.audit) ? json.audit : [];
+    STATE.lastSyncAt = Date.now();
     const shortTime = String(json.updatedAt || '').split(' ')[1] || 'online';
     document.getElementById('connStatusLabel').textContent = `Ativo · ${shortTime}`;
     document.getElementById('connDot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
@@ -1501,9 +1529,10 @@ async function syncFromGoogle(silent) {
   } catch (err) {
     document.getElementById('connStatusLabel').textContent = 'Erro de conexão';
     document.getElementById('connDot').className = 'w-1.5 h-1.5 rounded-full bg-red-500';
-    showToast('Erro: ' + err.message);
+    if (!silent) showToast('Erro: ' + err.message);
     if (/pin/i.test(err.message)) openConnectModal();
   } finally {
+    STATE.syncing = false;
     if (sIcon) sIcon.classList.remove('animate-spin');
   }
 }
@@ -2490,11 +2519,13 @@ function openEventModal(idx) {
   const dateEl = document.getElementById('evDateInput');
   const hourEl = document.getElementById('evHourInput');
   const durEl = document.getElementById('evDurationInput');
+  const frontEl = document.getElementById('evFrontInput');
   const locEl = document.getElementById('evLocationInput');
   const descEl = document.getElementById('evDescInput');
 
   titleEl.value = ev.title || '';
   dateEl.value = ev.date || getTodayISO();
+  frontEl.value = ['SR', 'Otimize', 'Sette', 'Reforma', 'Particular'].includes(ev.front) ? ev.front : 'Particular';
 
   // Garante que o horário exato do evento exista no select mesmo se não for múltiplo de 30min
   const startVal = String(ev.startMin != null ? ev.startMin : 540);
@@ -2529,7 +2560,7 @@ function openEventModal(idx) {
   }
 
   document.getElementById('evTimeGrid').classList.toggle('hidden', Boolean(ev.allDay));
-  [titleEl, dateEl, hourEl, durEl, locEl, descEl].forEach(el => { el.disabled = !canEdit; });
+  [titleEl, dateEl, hourEl, durEl, frontEl, locEl, descEl].forEach(el => { el.disabled = !canEdit; });
   document.getElementById('evDeleteBtn').classList.toggle('hidden', !canEdit);
   document.getElementById('evSaveBtn').classList.toggle('hidden', !canEdit);
 
@@ -3013,10 +3044,12 @@ document.getElementById('evSaveBtn').addEventListener('click', () => {
   const newDate = document.getElementById('evDateInput').value || ev.date;
   const newStartMin = Number(document.getElementById('evHourInput').value);
   const newDurationMin = Math.max(15, Number(document.getElementById('evDurationInput').value || 60));
+  const newFront = document.getElementById('evFrontInput').value || ev.front;
   const newLocation = document.getElementById('evLocationInput').value.trim();
   const newDesc = document.getElementById('evDescInput').value.trim();
 
   ev.title = newTitle;
+  ev.front = newFront;
   ev.location = newLocation;
   ev.description = newDesc;
   if (!ev.allDay) {
@@ -3112,7 +3145,17 @@ loadSavedConfig();
 syncThemeIcon();
 renderAll();
 syncFromGoogle(true);
-setInterval(() => { if (STATE.activeTab === 'agenda' && !STATE.dragInfo) renderCalendar(); }, 30000);
+setInterval(() => { if (STATE.activeTab === 'agenda' && !STATE.dragInfo && !hasOpenModal()) renderCalendar(); }, 30000);
+
+// Auto-atualização silenciosa a cada 2 minutos (e ao voltar para a aba se passou > 45s)
+function maybeAutoSync() {
+  if (!STATE.apiPin || document.hidden || STATE.syncing || STATE.pendingWrites > 0 || STATE.dragInfo || hasOpenModal()) return;
+  syncFromGoogle(true);
+}
+setInterval(maybeAutoSync, 120000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && (Date.now() - STATE.lastSyncAt > 45000)) maybeAutoSync();
+});
 </script>
 </body>
 </html>
