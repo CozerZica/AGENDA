@@ -345,6 +345,10 @@ function cobreiDemanda_(id, origem) {
 
 // ===================== CRM (LEADS) =====================
 
+function garantirColunasCrm_(sh) {
+  if (sh.getLastColumn() < 15 || !sh.getRange(1, 15).getValue()) sh.getRange(1, 15).setValue('Pix_Link');
+}
+
 function listarLeads_() {
   const vals = sheet_(CONFIG.SHEET_CRM).getDataRange().getValues();
   if (vals.length <= 1) return [];
@@ -366,7 +370,8 @@ function listarLeads_() {
       nextDate: r[10] instanceof Date ? fmtDate_(r[10]) : String(r[10] || ''),
       nextStep: String(r[11] || ''),
       cobrancas: Number(r[12] || 0),
-      comments: parseJsonSafe_(r[13])
+      comments: parseJsonSafe_(r[13]),
+      paymentLink: String(r[14] || '').trim()
     });
   }
   return out;
@@ -374,6 +379,7 @@ function listarLeads_() {
 
 function criarLead_(item, origem) {
   const sh = sheet_(CONFIG.SHEET_CRM);
+  garantirColunasCrm_(sh);
   const id = nextId_(sh, 'CRM');
   const comments = item.comments || [];
   sh.appendRow([
@@ -381,7 +387,8 @@ function criarLead_(item, origem) {
     safeCell_(item.contact), item.origin || 'Indicação', item.front || 'Otimize',
     item.temp || 'Morno', item.stage || 'novo', Number(item.value || 0),
     item.unit || '/mês', item.nextDate || fmtDate_(new Date()),
-    safeCell_(item.nextStep), Number(item.cobrancas || 0), JSON.stringify(comments)
+    safeCell_(item.nextStep), Number(item.cobrancas || 0), JSON.stringify(comments),
+    safeCell_(item.paymentLink || '')
   ]);
   log_('CRM CRIADO', id, item.name, item.front, `${item.origin} | ${item.temp} | ${item.stage}`, origem);
   return { id };
@@ -389,13 +396,15 @@ function criarLead_(item, origem) {
 
 function atualizarLead_(item, origem) {
   const sh = sheet_(CONFIG.SHEET_CRM);
+  garantirColunasCrm_(sh);
   const row = findRow_(sh, item.id);
   if (row < 0) throw new Error('Lead não encontrado: ' + item.id);
-  sh.getRange(row, 3, 1, 12).setValues([[
+  sh.getRange(row, 3, 1, 13).setValues([[
     safeCell_(item.name), safeCell_(item.contact), item.origin || 'Indicação', item.front || 'Otimize',
     item.temp || 'Morno', item.stage || 'novo', Number(item.value || 0),
     item.unit || '/mês', item.nextDate || '', safeCell_(item.nextStep),
-    Number(item.cobrancas || 0), JSON.stringify(item.comments || [])
+    Number(item.cobrancas || 0), JSON.stringify(item.comments || []),
+    safeCell_(item.paymentLink || '')
   ]]);
   log_('CRM EDITADO', item.id, item.name, item.front, `Etapa: ${item.stage} | Temp: ${item.temp}`, origem);
   return { id: item.id };
@@ -1035,11 +1044,18 @@ function montarContextoAtivoAssistente_() {
       return `[TASK id="${c.id}" tipo=${c.type} frente=${c.front} resp=${c.assignee} venc=${c.due}] ${c.title}${prox ? ' (Próx etapa: ' + prox.text + ')' : ''}`;
     });
 
+  const leads = listarLeads_()
+    .filter(l => l.stage !== 'fechado' && l.stage !== 'perdido')
+    .slice(0, 25)
+    .map(l => `[LEAD id="${l.id}" frente=${l.front} etapa=${l.stage} temp=${l.temp} val=${l.value}${l.unit} ret=${l.nextDate}] ${l.name}`);
+
   return [
     'COMPROMISSOS ATUAIS NA AGENDA (próximos 10 dias):',
     evs.length ? evs.join('\n') : '(nenhum)',
     'DEMANDAS E PROCESSOS ABERTOS:',
-    dems.length ? dems.join('\n') : '(nenhum)'
+    dems.length ? dems.join('\n') : '(nenhum)',
+    'LEADS ATIVOS NO CRM:',
+    leads.length ? leads.join('\n') : '(nenhum)'
   ].join('\n');
 }
 
@@ -1060,8 +1076,8 @@ function interpretarComGemini_(apiKey, texto, audioBase64, audioMime) {
     '  "reply": "resposta direta em português se intent=chat",',
     '  "items": [',
     '    {',
-    '      "kind": "task|process|lead|event|move_event|delete_event|complete_task|cobrei_task|check_step",',
-    '      "targetId": "ID existente (ex: DEM-004 ou id do EV) quando estiver alterando/remarcando/concluindo algo que já existe",',
+    '      "kind": "task|process|lead|update_lead|cobrei_lead|event|move_event|delete_event|complete_task|cobrei_task|check_step",',
+    '      "targetId": "ID existente (ex: DEM-004, CRM-002 ou id do EV) quando estiver alterando/remarcando/concluindo algo que já existe",',
     '      "calendarId": "cal do EV quando kind=move_event ou delete_event",',
     '      "stepText": "trecho da etapa concluída quando kind=check_step",',
     '      "title": "título LIMPO, executivo e sem palavras como \'amanhã às 14h\' ou \'marcar\' (ex: \'Reunião Mariana\' ou \'Cobrar extrato Alfa\')",',
@@ -1069,6 +1085,9 @@ function interpretarComGemini_(apiKey, texto, audioBase64, audioMime) {
     '      "assignee": "Comigo|Karen|Nicolas|Tiago|Elizandra|Kalleo|Anilton|Graciele|Cliente",',
     '      "type": "Tarefa|Follow-up|Entrega/prazo|Marcar reunião|Processo",',
     '      "processModel": "Abertura|Onboarding|Alteração|Consultoria|Livre",',
+    '      "stage": "novo|diagnostico|proposta|fechado|perdido (para lead ou update_lead)",',
+    '      "unit": "/mês|projeto (para lead ou update_lead)",',
+    '      "createOnboarding": false,',
     '      "priority": "1|2|3|4",',
     '      "due": "YYYY-MM-DD",',
     '      "startHour": 14,',
@@ -1082,7 +1101,7 @@ function interpretarComGemini_(apiKey, texto, audioBase64, audioMime) {
     '}',
     'Regras cruciais de inteligência:',
     '1. NUNCA copie a frase bruta como título! Limpe o título (ex: "Reunião amanhã às 14:00 da Sr contab manicure mãe" → title="Reunião — Manicure mãe", front="SR", due=data de amanhã, startHour=14).',
-    '2. Se o Mateus pedir para CORRIGIR, REMARCAR, MUDAR HORÁRIO/DIA ou CANCELAR algo que já aparece na lista acima, NÃO duplique! Use kind="move_event" ou "delete_event" (com targetId e calendarId da lista) ou "complete_task" / "cobrei_task" / "check_step" (com targetId da DEM).',
+    '2. Se o Mateus pedir para CORRIGIR, REMARCAR, MUDAR HORÁRIO/DIA, ATUALIZAR LEAD ou CANCELAR algo que já aparece nas listas acima, NÃO duplique! Use kind="move_event"/"delete_event" (EV), "complete_task"/"cobrei_task"/"check_step" (DEM) ou "update_lead"/"cobrei_lead" (CRM). Se disser para fechar um lead e iniciar onboarding, use kind="update_lead", stage="fechado", createOnboarding=true.',
     '3. Se mencionar reunião com horário + que a pessoa é um novo lead (ex: "Reunião Mariana lead Otimize amanhã 15h"), você pode colocar 2 itens em items[]: o "event" na agenda E o "lead" no CRM (stage="diagnostico")!',
     '4. Se mencionar várias demandas no mesmo áudio, extraia TODAS em items[].',
     '5. Se for pergunta sobre agenda/pendências, use intent="query". Se pedir conselho/rascunho de mensagem, use intent="chat" e escreva em "reply".',
@@ -1186,6 +1205,45 @@ function salvarItemClassificado_(p, origem) {
         const doneN = alvo.checklist.filter(s => s.done).length;
         return `☑️ Etapa marcada em ${alvo.title} (${doneN}/${alvo.checklist.length})!\n✓ ${alvo.checklist[idx].text}`;
       }
+    }
+  }
+
+  // Registrar cobrança (+2 dias úteis) em lead existente no CRM
+  if (p.kind === 'cobrei_lead' && p.targetId) {
+    const res = cobreiLead_(p.targetId, origem);
+    return `💼 Follow-up comercial registrado (${res.id})!\n📅 Próximo contato: ${fmtDateBRGs_(res.nextDate)} (${res.cobrancas}x)`;
+  }
+
+  // Atualizar lead existente no CRM por voz (etapa, valor, temperatura, próximo passo, fechar + onboarding)
+  if (p.kind === 'update_lead' && p.targetId) {
+    const leads = listarLeads_();
+    const alvo = leads.find(x => x.id === p.targetId);
+    if (alvo) {
+      const stagesValidos = ['novo', 'diagnostico', 'proposta', 'fechado', 'perdido'];
+      if (p.stage && stagesValidos.indexOf(p.stage) >= 0) alvo.stage = p.stage;
+      if (p.temp && ['Quente', 'Morno', 'Frio'].indexOf(p.temp) >= 0) alvo.temp = p.temp;
+      if (p.value != null && Number(p.value) > 0) alvo.value = Number(p.value);
+      if (p.unit && ['/mês', 'projeto'].indexOf(p.unit) >= 0) alvo.unit = p.unit;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(p.due || ''))) alvo.nextDate = p.due;
+      if (p.notes) {
+        alvo.nextStep = String(p.notes);
+        alvo.comments = Array.isArray(alvo.comments) ? alvo.comments : [];
+        alvo.comments.push({ at: fmtDateTime_(new Date()), text: String(p.notes) });
+      }
+      atualizarLead_(alvo, origem);
+      let extra = '';
+      if (alvo.stage === 'fechado' && p.createOnboarding) {
+        const checklist = PROCESS_TEMPLATES_GS.Onboarding.map(t => ({ text: t, done: false }));
+        const rOnb = criarDemanda_({
+          title: `Onboarding — ${alvo.name}`, front: alvo.front || 'Otimize', type: 'Processo',
+          processModel: 'Onboarding', priority: '2', due: addDiasUteis_(fmtDate_(new Date()), 2),
+          assignee: alvo.front === 'SR' ? 'Karen' : (alvo.front === 'Otimize' ? 'Nicolas' : 'Comigo'),
+          contact: alvo.contact || '', notes: `Criado automaticamente ao fechar lead ${alvo.id}.`,
+          checklist, stage: 'waiting'
+        }, origem);
+        extra = `\n🚀 Processo de Onboarding criado (${rOnb.id})!`;
+      }
+      return `💼 Lead atualizado (${alvo.id})!\n📌 ${alvo.name}\n📊 Etapa: ${alvo.stage} · ${alvo.temp} · R$ ${alvo.value}${alvo.unit}${extra}`;
     }
   }
 

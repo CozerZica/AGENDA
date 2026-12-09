@@ -502,7 +502,10 @@
                 <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full dot-Particular"></span>Particular</span>
               </div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btnCopyFreeSlots" title="Copiar próximos horários livres para WhatsApp" class="btn-ghost px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Horários livres</span>
+              </button>
               <div class="inline-flex items-center rounded-xl border bd-sub overflow-hidden text-xs font-semibold">
                 <button id="calPrevWeek" title="Semana anterior" class="px-2.5 py-1.5 hover:opacity-75 tx-2 cursor-pointer">&lsaquo;</button>
                 <button id="calResetWeek" class="px-2.5 py-1.5 hover:opacity-75 tx-1 border-x bd-sub cursor-pointer">Hoje</button>
@@ -618,15 +621,29 @@
 
     <!-- ==================== ABA 3: CRM ==================== -->
     <section id="tab-crm" class="hidden view-stage space-y-4">
-      <div class="surf-1 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-4 text-xs" style="box-shadow: var(--card-shadow);">
-        <div class="flex flex-wrap items-center gap-5 sm:gap-7">
-          <div class="flex items-center gap-1.5"><span class="tx-3">Ativos</span><strong id="crmKpiAtivos" class="font-num text-sm tx-1">0</strong></div>
-          <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500"></span><span class="tx-3">Quentes</span><strong id="crmKpiQuentes" class="font-num text-sm text-red-500">0</strong></div>
-          <div class="flex items-center gap-1.5"><span class="tx-3">Recorrente</span><strong id="crmKpiMensal" class="font-num text-sm text-emerald-500">R$ 0/mês</strong></div>
-          <div class="flex items-center gap-1.5"><span class="tx-3">Projetos</span><strong id="crmKpiProjetos" class="font-num text-sm text-blue-500">R$ 0</strong></div>
-          <div class="flex items-center gap-1.5"><span class="tx-3">Fechados</span><strong id="crmKpiFechados" class="font-num text-sm tx-1">0</strong></div>
+      <div class="surf-1 rounded-2xl px-4 py-3.5 space-y-3 text-xs" style="box-shadow: var(--card-shadow);">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-4 sm:gap-6">
+            <div class="flex items-center gap-1.5"><span class="tx-3">Ativos</span><strong id="crmKpiAtivos" class="font-num text-sm tx-1">0</strong></div>
+            <div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-red-500"></span><span class="tx-3">Quentes</span><strong id="crmKpiQuentes" class="font-num text-sm text-red-500">0</strong></div>
+            <div class="flex items-center gap-1.5"><span class="tx-3">Recorrente</span><strong id="crmKpiMensal" class="font-num text-sm text-emerald-500">R$ 0/mês</strong></div>
+            <div class="flex items-center gap-1.5"><span class="tx-3">Projetos</span><strong id="crmKpiProjetos" class="font-num text-sm text-blue-500">R$ 0</strong></div>
+            <div class="flex items-center gap-1.5" title="Previsão ponderada: Novo 15% · Diagnóstico 35% · Proposta 65%"><span class="tx-3">Previsão</span><strong id="crmKpiPrev" class="font-num text-sm text-amber-500">R$ 0</strong></div>
+            <div class="flex items-center gap-1.5"><span class="tx-3">Fechados</span><strong id="crmKpiFechados" class="font-num text-sm tx-1">0</strong><span id="crmKpiConv" class="font-num text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">0%</span></div>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="surf-2 p-0.5 rounded-xl inline-flex items-center text-xs font-semibold">
+              <button id="btnCrmKanban" class="px-2.5 py-1 rounded-lg cursor-pointer transition inline-flex items-center gap-1"><i data-lucide="columns-4" class="w-3.5 h-3.5"></i><span>Kanban</span></button>
+              <button id="btnCrmTable" class="px-2.5 py-1 rounded-lg cursor-pointer transition inline-flex items-center gap-1"><i data-lucide="table-2" class="w-3.5 h-3.5"></i><span>Tabela</span></button>
+            </div>
+            <button id="btnCrmPrint" title="Imprimir ou salvar relatório do Pipeline em PDF" class="btn-ghost px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer inline-flex items-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>PDF</span></button>
+            <button id="toggleLostLeads" class="chip px-3 py-1 rounded-full text-xs font-semibold cursor-pointer">Perdidos (0)</button>
+          </div>
         </div>
-        <button id="toggleLostLeads" class="chip px-3 py-1 rounded-full text-xs font-semibold cursor-pointer">Perdidos (0)</button>
+        <div class="space-y-1">
+          <div id="crmFunnelBar" class="w-full h-2 rounded-full surf-2 overflow-hidden flex gap-0.5"></div>
+          <div id="crmFunnelLegend" class="flex flex-wrap items-center gap-3 text-[10px] tx-3 font-num"></div>
+        </div>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -635,6 +652,7 @@
       </div>
 
       <div id="crmBoard" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start"></div>
+      <div id="crmTableWrap" class="hidden surf-1 rounded-2xl overflow-x-auto" style="box-shadow: var(--card-shadow);"></div>
 
       <div id="lostLeadsPanel" class="hidden surf-1 rounded-2xl p-4 space-y-2.5" style="box-shadow: var(--card-shadow);">
         <div class="text-xs font-bold tx-2">Leads Arquivados (Perdidos) — clique para reabrir</div>
@@ -815,8 +833,14 @@
         <label class="block font-semibold tx-2 mb-1">Próximo passo combinado</label>
         <input id="leadNextStep" type="text" placeholder="Ex: Enviar proposta revisada até quinta..." class="inp w-full px-3 py-2 text-sm">
       </div>
+      <div class="text-xs">
+        <label class="block font-semibold tx-2 mb-1">Chave Pix ou Link de Pagamento (opcional)</label>
+        <input id="leadPaymentLink" type="text" placeholder="Ex: CNPJ / e-mail Pix ou link Asaas / Stripe..." class="inp w-full px-3 py-2 text-xs">
+      </div>
       <div class="flex flex-wrap items-center gap-2 pt-1">
         <button id="leadCobreiBtn" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 font-semibold text-xs cursor-pointer transition"></button>
+        <button id="leadWaTplBtn" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 font-semibold text-xs cursor-pointer transition">💬 WhatsApp</button>
+        <button id="leadScheduleBtn" class="px-3 py-1.5 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 text-blue-500 font-semibold text-xs cursor-pointer transition">📅 Diagnóstico</button>
         <button id="leadOnboardingBtn" class="hidden px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs cursor-pointer transition">Criar Onboarding</button>
         <button id="leadSaveBtn" class="btn-primary px-4 py-1.5 rounded-xl font-semibold text-xs cursor-pointer">Salvar</button>
         <button id="leadDeleteBtn" class="ml-auto px-3 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-500 font-semibold text-xs cursor-pointer transition">Excluir</button>
@@ -1032,6 +1056,10 @@
           <label class="block font-semibold tx-2 mb-1">Próximo passo combinado</label>
           <input id="nlNextStep" type="text" placeholder="Ex: Agendar diagnóstico ou enviar proposta" class="inp w-full px-3 py-2 text-sm">
         </div>
+        <div>
+          <label class="block font-semibold tx-2 mb-1">Chave Pix ou Link de Pagamento (opcional)</label>
+          <input id="nlPaymentLink" type="text" placeholder="Ex: Chave Pix ou link de cobrança..." class="inp w-full px-3 py-2 text-xs">
+        </div>
       </div>
       <div class="flex justify-end gap-2 pt-2">
         <button id="cancelNewLead" class="btn-ghost px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer">Cancelar</button>
@@ -1191,6 +1219,32 @@
     </div>
   </div>
 
+  <!-- Modal Templates de WhatsApp (1 clique) -->
+  <div id="waModal" class="fixed inset-0 bg-black/55 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="modal-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold tx-1">Mensagem Rápida · WhatsApp</h3>
+          <p id="waModalSub" class="text-[11px] tx-3 mt-0.5"></p>
+        </div>
+        <button id="closeWaModal" class="tx-3 hover:opacity-80 text-xl font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+      <div id="waTplChips" class="flex flex-wrap gap-1.5 text-xs"></div>
+      <div>
+        <label class="block text-xs font-semibold tx-2 mb-1">Prévia da mensagem (pode editar antes de enviar)</label>
+        <textarea id="waMsgPreview" rows="5" class="inp w-full px-3 py-2 text-xs leading-relaxed"></textarea>
+      </div>
+      <label class="flex items-center gap-2 text-xs tx-2 select-none cursor-pointer">
+        <input id="waLogChargeChk" type="checkbox" checked class="accent-emerald-500">
+        <span>Já registrar cobrança / follow-up (+2 dias úteis)</span>
+      </label>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="waCopyBtn" class="btn-ghost px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">Copiar texto</button>
+        <button id="waSendBtn" class="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition">Abrir no WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 btn-primary text-xs font-semibold px-4 py-2.5 rounded-full shadow-2xl hidden z-50"></div>
 
 <script>
@@ -1325,6 +1379,8 @@ const STATE = {
   assigneeFilter: 'ALL',
   crmFilter: 'ALL',
   crmTempFilter: 'ALL',
+  crmViewMode: 'kanban', // 'kanban' | 'table'
+  waContext: null,
   searchQuery: '',
   showLostLeads: false,
   showOldDone: false,
@@ -1479,7 +1535,7 @@ function openConnectModal() {
 }
 
 function hasOpenModal() {
-  return ['cardModal', 'leadModal', 'newTaskModal', 'newProcessModal', 'newLeadModal', 'slotModal', 'eventModal', 'connectModal', 'auditModal']
+  return ['cardModal', 'leadModal', 'newTaskModal', 'newProcessModal', 'newLeadModal', 'slotModal', 'eventModal', 'connectModal', 'auditModal', 'waModal']
     .some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
@@ -2200,16 +2256,174 @@ function renderProcessesView() {
     : '<p class="text-xs tx-3">Nenhum processo concluído ainda.</p>';
 }
 
+function getFreeSlotsText() {
+  const now = new Date();
+  const todayIso = getTodayISO();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const dayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const lines = [];
+  let cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
+  let checkedDays = 0;
+
+  while (lines.length < 3 && checkedDays < 10) {
+    checkedDays++;
+    const dow = cursor.getDay();
+    if (dow !== 0 && dow !== 6) {
+      const iso = localISO(cursor);
+      const dayEvs = STATE.events.filter(e => !e.allDay && e.date === iso);
+      const freeHours = [];
+      for (let h = 9; h <= 16; h++) {
+        const s = h * 60;
+        const e = s + 60;
+        if (iso === todayIso && s < nowMin + 30) continue;
+        const busy = dayEvs.some(ev => ev.startMin < e && ev.endMin > s);
+        if (!busy) freeHours.push(`${String(h).padStart(2, '0')}:00`);
+      }
+      if (freeHours.length) {
+        const picked = freeHours.length > 4 ? [freeHours[0], freeHours[Math.floor(freeHours.length / 2)], freeHours[freeHours.length - 1]] : freeHours;
+        lines.push(`• ${dayNames[dow]} ${fmtDateBR(iso)}: ${picked.join(', ')}`);
+      }
+    }
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  if (!lines.length) return 'Olá! Minha agenda dos próximos dias está bem cheia — pode me sugerir 2 opções de horário para encaixarmos?';
+  return `Olá! Seguem meus próximos horários livres para conversarmos:\n${lines.join('\n')}\n\nQual fica melhor para você?`;
+}
+
+function getLeadIdleDays(lead) {
+  const today = getTodayISO();
+  const cms = Array.isArray(lead.comments) ? lead.comments : [];
+  let lastIso = lead.createdAt || today;
+  cms.forEach(cm => {
+    const m = String(cm.at || '').match(/(\d{4}-\d{2}-\d{2})/);
+    if (m && m[1] > lastIso) lastIso = m[1];
+  });
+  return Math.max(0, daysBetween(lastIso, today));
+}
+
+function buildWaTemplates(ctx) {
+  const nome = ctx.name || 'tudo bem';
+  const frente = (FRONTS[ctx.front] || { label: 'nossa equipe' }).label;
+  const valorTxt = ctx.value > 0 ? `${fmtMoney(ctx.value)}${ctx.unit || ''}` : 'o valor combinado';
+  const pixTxt = ctx.paymentLink ? `\n\nSegue os dados para pagamento:\n${ctx.paymentLink}` : '';
+  const etapaTxt = ctx.nextStep ? ` (${ctx.nextStep})` : '';
+
+  if (ctx.kind === 'task') {
+    const saud = ctx.assignee && ctx.assignee !== 'Comigo' && ctx.assignee !== 'Cliente' ? `Oi ${ctx.assignee}, tudo bem?` : 'Oi, tudo bem?';
+    return [
+      { id: 'cobranca', label: '🔔 Cobrar andamento', text: `${saud} Passando para acompanhar: ${ctx.title}${etapaTxt}. Como estamos?` },
+      { id: 'docs', label: '📄 Pedir documentos', text: `${saud} Precisamos dos documentos/pendências de "${ctx.title}"${etapaTxt} para darmos sequência. Consegue me enviar hoje?` },
+      { id: 'reuniao', label: '📅 Confirmar alinhamento', text: `${saud} Vamos alinhar rapidamente sobre "${ctx.title}"? Me avise o melhor horário para falarmos.` }
+    ];
+  }
+
+  return [
+    { id: 'primeiro', label: '👋 1º Contato', text: `Oi ${nome}, tudo bem? Aqui é o Mateus da ${frente}. Vi seu contato e queria entender melhor sua necessidade para marcarmos um diagnóstico rápido. Qual horário funciona melhor para você?` },
+    { id: 'proposta', label: '📑 Follow-up Proposta', text: `Oi ${nome}, tudo bem? Passando para saber se conseguiu avaliar a proposta da ${frente} (${valorTxt}) e se ficou alguma dúvida que eu possa esclarecer!` },
+    { id: 'docs', label: '📄 Pedir Documentos', text: `Oi ${nome}, tudo bem? Para avançarmos com ${etapaTxt ? ctx.nextStep : 'o processo'}, só preciso que me encaminhe os documentos pendentes por aqui mesmo.` },
+    { id: 'horarios', label: '📅 Mandar Horários', text: `Oi ${nome}, tudo bem?\n\n${getFreeSlotsText()}` },
+    { id: 'pix', label: '💳 Cobrança / Pix', text: `Oi ${nome}, tudo bem? Segue o resumo do honorário combinado com a ${frente} no valor de ${valorTxt}.${pixTxt}\n\nQualquer dúvida fico à disposição!` }
+  ];
+}
+
+function openWaModal(ctx) {
+  STATE.waContext = ctx;
+  const templates = buildWaTemplates(ctx);
+  const defaultId = ctx.defaultTpl || (ctx.kind === 'lead' && ctx.stage === 'proposta' ? 'proposta' : templates[0].id);
+  const chosen = templates.find(t => t.id === defaultId) || templates[0];
+
+  document.getElementById('waModalSub').textContent = `${ctx.name || ctx.title || ''} · ${ctx.contact || 'Sem telefone salvo'}`;
+  document.getElementById('waTplChips').innerHTML = templates.map(t => `
+    <button type="button" data-select-wa-tpl="${t.id}" data-active="${t.id === chosen.id}" class="chip px-2.5 py-1 rounded-full font-semibold cursor-pointer">${t.label}</button>
+  `).join('');
+  document.getElementById('waMsgPreview').value = chosen.text;
+  document.getElementById('waLogChargeChk').checked = true;
+
+  const m = document.getElementById('waModal');
+  m.classList.remove('hidden'); m.classList.add('flex');
+}
+
+function scheduleLeadDiagnostic(leadId) {
+  const lead = STATE.leads.find(l => l.id === leadId);
+  if (!lead) return;
+  const nowH = Math.min(16, Math.max(9, new Date().getHours() + 1));
+  openSlotModal(lead.nextDate && lead.nextDate >= getTodayISO() ? lead.nextDate : getTodayISO(), nowH * 60);
+  document.getElementById('slotTitle').value = `Diagnóstico — ${lead.name}`;
+  document.getElementById('slotFront').value = lead.front || 'Otimize';
+  document.getElementById('slotDescription').value = `Lead CRM (${lead.id})\nContato: ${lead.contact || '—'}\nValor est.: ${fmtMoney(lead.value)}${lead.unit || ''}\nPróx. passo: ${lead.nextStep || 'Diagnóstico inicial'}`;
+}
+
+function printCrmReport() {
+  const active = STATE.leads.filter(l => l.stage !== 'fechado' && l.stage !== 'perdido');
+  const closed = STATE.leads.filter(l => l.stage === 'fechado');
+  const totalCount = STATE.leads.length || 1;
+  const conv = Math.round((closed.length / totalCount) * 100);
+  const weights = { novo: 0.15, diagnostico: 0.35, proposta: 0.65 };
+  const weighted = active.reduce((s, l) => s + Number(l.value || 0) * (weights[l.stage] || 0.2), 0);
+  const mensal = active.filter(l => l.unit === '/mês').reduce((s, l) => s + Number(l.value || 0), 0);
+  const proj = active.filter(l => l.unit !== '/mês').reduce((s, l) => s + Number(l.value || 0), 0);
+  const stageLabels = { novo: 'Novo Lead', diagnostico: 'Diagnóstico', proposta: 'Proposta', fechado: 'Fechado' };
+  const rows = [...active, ...closed].sort((a, b) => Number(b.value || 0) - Number(a.value || 0)).map(l => `
+    <tr>
+      <td><strong>${esc(l.name)}</strong><br><small style="color:#64748B">${esc(l.contact || '')}</small></td>
+      <td>${esc(l.front)}</td>
+      <td>${stageLabels[l.stage] || l.stage}</td>
+      <td>${esc(l.temp)}</td>
+      <td style="text-align:right;font-family:monospace"><strong>${fmtMoney(l.value)}</strong>${esc(l.unit || '')}</td>
+      <td>${fmtDateBR(l.nextDate)}</td>
+      <td>${esc(l.nextStep || '—')}</td>
+    </tr>
+  `).join('');
+
+  const w = window.open('', '_blank', 'width=960,height=720');
+  if (!w) { showToast('Libere pop-ups para gerar o PDF.'); return; }
+  w.document.write(`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório CRM — Central Mateus</title>
+    <style>body{font-family:system-ui,sans-serif;padding:28px;color:#0F172A}h1{margin:0 0 4px;font-size:20px}.meta{color:#64748B;font-size:12px;margin-bottom:18px}.kpis{display:flex;gap:16px;margin-bottom:20px;flex-wrap:wrap}.kpi{border:1px solid #E2E8F0;border-radius:10px;padding:10px 14px;min-width:120px}.kpi span{display:block;font-size:11px;color:#64748B}.kpi strong{font-size:16px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border-bottom:1px solid #E2E8F0;padding:8px 6px;text-align:left}th{background:#F8FAFC;font-size:11px;text-transform:uppercase;color:#475569}@media print{body{padding:0}}</style></head>
+    <body><h1>Pipeline Comercial (CRM) — Central Mateus</h1><div class="meta">Gerado em ${fmtDateBR(getTodayISO())} · ${active.length} ativos · ${closed.length} fechados</div>
+    <div class="kpis"><div class="kpi"><span>Recorrente Ativo</span><strong>${fmtMoney(mensal)}/mês</strong></div><div class="kpi"><span>Projetos Ativos</span><strong>${fmtMoney(proj)}</strong></div><div class="kpi"><span>Previsão Ponderada</span><strong>${fmtMoney(Math.round(weighted))}</strong></div><div class="kpi"><span>Taxa de Conversão</span><strong>${conv}%</strong></div></div>
+    <table><thead><tr><th>Lead</th><th>Frente</th><th>Etapa</th><th>Temp.</th><th style="text-align:right">Valor</th><th>Retorno</th><th>Próximo Passo</th></tr></thead><tbody>${rows || '<tr><td colspan="7">Sem leads cadastrados.</td></tr>'}</tbody></table>
+    <script>window.onload=function(){window.print();};<\/script></body></html>`);
+  w.document.close();
+}
+
 function renderCRM() {
   const activeLeads = STATE.leads.filter(l => l.stage !== 'fechado' && l.stage !== 'perdido');
   const closedLeads = STATE.leads.filter(l => l.stage === 'fechado');
   const lostLeads = STATE.leads.filter(l => l.stage === 'perdido');
+  const totalLeads = STATE.leads.length;
+  const convRate = totalLeads ? Math.round((closedLeads.length / totalLeads) * 100) : 0;
+  const stageWeights = { novo: 0.15, diagnostico: 0.35, proposta: 0.65 };
+  const weightedSum = Math.round(activeLeads.reduce((s, l) => s + Number(l.value || 0) * (stageWeights[l.stage] || 0.2), 0));
 
   document.getElementById('crmKpiAtivos').textContent = activeLeads.length;
   document.getElementById('crmKpiQuentes').textContent = activeLeads.filter(l => l.temp === 'Quente').length;
   document.getElementById('crmKpiMensal').textContent = fmtMoney(activeLeads.filter(l => l.unit === '/mês').reduce((s, l) => s + Number(l.value || 0), 0)) + '/mês';
   document.getElementById('crmKpiProjetos').textContent = fmtMoney(activeLeads.filter(l => l.unit !== '/mês').reduce((s, l) => s + Number(l.value || 0), 0));
+  document.getElementById('crmKpiPrev').textContent = fmtMoney(weightedSum);
   document.getElementById('crmKpiFechados').textContent = closedLeads.length;
+  document.getElementById('crmKpiConv').textContent = `${convRate}% conv.`;
+
+  // Barra visual do funil
+  const crmDot = { novo: '#94A3B8', diagnostico: '#3B82F6', proposta: '#F59E0B', fechado: '#10B981' };
+  const funnelTotal = Math.max(1, activeLeads.length + closedLeads.length);
+  document.getElementById('crmFunnelBar').innerHTML = CRM_STAGES.map(st => {
+    const cnt = STATE.leads.filter(l => l.stage === st.id).length;
+    const pct = (cnt / funnelTotal) * 100;
+    return cnt ? `<div style="width:${pct}%;background:${crmDot[st.id]}" title="${st.title}: ${cnt}"></div>` : '';
+  }).join('');
+  document.getElementById('crmFunnelLegend').innerHTML = CRM_STAGES.map(st => {
+    const cnt = STATE.leads.filter(l => l.stage === st.id).length;
+    return `<span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full" style="background:${crmDot[st.id]}"></span>${st.title}: <strong class="tx-1">${cnt}</strong></span>`;
+  }).join('');
+
+  // Toggle Kanban vs Tabela
+  const activeSeg = 'px-2.5 py-1 rounded-lg surf-1 tx-1 shadow-sm cursor-pointer transition inline-flex items-center gap-1';
+  const idleSeg = 'px-2.5 py-1 rounded-lg tx-2 hover:opacity-80 cursor-pointer transition inline-flex items-center gap-1';
+  document.getElementById('btnCrmKanban').className = STATE.crmViewMode === 'kanban' ? activeSeg : idleSeg;
+  document.getElementById('btnCrmTable').className = STATE.crmViewMode === 'table' ? activeSeg : idleSeg;
+  document.getElementById('crmBoard').classList.toggle('hidden', STATE.crmViewMode !== 'kanban');
+  document.getElementById('crmTableWrap').classList.toggle('hidden', STATE.crmViewMode !== 'table');
 
   const lostBtn = document.getElementById('toggleLostLeads');
   lostBtn.textContent = `Perdidos (${lostLeads.length})`;
@@ -2228,16 +2442,66 @@ function renderCRM() {
     `).join('')
     : '<p class="text-xs tx-3">Nenhum lead arquivado.</p>';
 
-  const crmDot = { novo: '#94A3B8', diagnostico: '#3B82F6', proposta: '#F59E0B', fechado: '#10B981' };
   const tempOrder = { Quente: 1, Morno: 2, Frio: 3 };
+  const matchesLead = (l) =>
+    (STATE.crmFilter === 'ALL' || l.front === STATE.crmFilter) &&
+    (STATE.crmTempFilter === 'ALL' || l.temp === STATE.crmTempFilter) &&
+    matchesSearch([l.name, l.contact, l.origin, l.front, l.nextStep]);
+
+  // Visão Tabela Executiva (ordenada por maior valor R$)
+  if (STATE.crmViewMode === 'table') {
+    const stageNames = { novo: 'Novo Lead', diagnostico: 'Diagnóstico', proposta: 'Proposta', fechado: 'Fechado' };
+    const tableList = STATE.leads
+      .filter(l => l.stage !== 'perdido' && matchesLead(l))
+      .sort((a, b) => Number(b.value || 0) - Number(a.value || 0));
+    document.getElementById('crmTableWrap').innerHTML = tableList.length ? `
+      <table class="w-full text-xs text-left">
+        <thead class="surf-2 border-b bd-sub text-[10px] uppercase tracking-wider tx-3">
+          <tr>
+            <th class="px-4 py-2.5">Lead</th>
+            <th class="px-3 py-2.5">Frente</th>
+            <th class="px-3 py-2.5">Etapa</th>
+            <th class="px-3 py-2.5">Temp.</th>
+            <th class="px-3 py-2.5 text-right">Valor</th>
+            <th class="px-3 py-2.5">Retorno / Status</th>
+            <th class="px-4 py-2.5 text-right">Ações</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y bd-sub">
+          ${tableList.map(l => {
+            const late = isLate(l.nextDate, l.stage === 'fechado');
+            const idle = l.stage !== 'fechado' ? getLeadIdleDays(l) : 0;
+            return `
+              <tr class="hover:opacity-90 transition">
+                <td class="px-4 py-2.5 cursor-pointer" data-open-lead="${l.id}">
+                  <div class="font-semibold tx-1">${esc(l.name)}</div>
+                  <div class="text-[11px] tx-3 truncate max-w-[220px]">${esc(l.nextStep || l.contact || '')}</div>
+                </td>
+                <td class="px-3 py-2.5"><span class="badge-${l.front} text-[10px] font-bold px-2 py-0.5 rounded-full">${(FRONTS[l.front] || FRONTS.Otimize).label}</span></td>
+                <td class="px-3 py-2.5 tx-2 font-medium">${stageNames[l.stage] || l.stage}</td>
+                <td class="px-3 py-2.5"><span class="temp-${l.temp} text-[10px] font-bold px-2 py-0.5 rounded-full">${esc(l.temp)}</span></td>
+                <td class="px-3 py-2.5 text-right font-num font-bold text-emerald-500">${fmtMoney(l.value)}<span class="font-normal text-[10px] tx-3">${esc(l.unit || '')}</span></td>
+                <td class="px-3 py-2.5 font-num ${late ? 'text-red-500 font-semibold' : 'tx-2'}">
+                  ${fmtDateBR(l.nextDate)}
+                  ${idle >= 4 ? `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-500">❄️ ${idle}d</span>` : ''}
+                </td>
+                <td class="px-4 py-2.5 text-right whitespace-nowrap space-x-1">
+                  <button data-wa-lead="${l.id}" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 text-[11px] font-semibold cursor-pointer">WhatsApp</button>
+                  <button data-schedule-lead="${l.id}" title="Agendar diagnóstico" class="px-2 py-1 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-500 text-[11px] font-semibold cursor-pointer">📅</button>
+                  <button data-open-lead="${l.id}" class="px-2 py-1 rounded-lg btn-ghost text-[11px] font-semibold cursor-pointer">Abrir</button>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    ` : '<div class="p-8 text-center text-xs tx-3">Nenhum lead encontrado com os filtros atuais.</div>';
+    return;
+  }
+
   document.getElementById('crmBoard').innerHTML = CRM_STAGES.map(st => {
     const list = STATE.leads
-      .filter(l =>
-        l.stage === st.id &&
-        (STATE.crmFilter === 'ALL' || l.front === STATE.crmFilter) &&
-        (STATE.crmTempFilter === 'ALL' || l.temp === STATE.crmTempFilter) &&
-        matchesSearch([l.name, l.contact, l.origin, l.front, l.nextStep])
-      )
+      .filter(l => l.stage === st.id && matchesLead(l))
       .sort((a, b) => (tempOrder[a.temp] || 9) - (tempOrder[b.temp] || 9) || String(a.nextDate).localeCompare(String(b.nextDate)));
     const stageSum = list.reduce((s, l) => s + Number(l.value || 0), 0);
 
@@ -2256,15 +2520,17 @@ function renderCRM() {
         <div class="space-y-2.5">
           ${list.length ? list.map((l, idx) => {
             const late = isLate(l.nextDate, l.stage === 'fechado');
+            const idle = l.stage !== 'fechado' ? getLeadIdleDays(l) : 0;
             const cms = Array.isArray(l.comments) ? l.comments : [];
             const alreadyOnboarded = STATE.cards.some(c => c.title.includes(l.name) && /onboarding/i.test(c.title));
             return `
               <article style="--i:${idx}" draggable="true" data-drag-kind="crm" data-drag-id="${l.id}" class="cascade-item k-card card-${l.front} ${late ? 'is-late' : ''} cursor-grab active:cursor-grabbing">
                 <div data-open-lead="${l.id}" class="cursor-pointer">
                   <div class="flex items-center justify-between gap-1.5 mb-1.5">
-                    <div class="flex items-center gap-1">
+                    <div class="flex items-center gap-1 flex-wrap">
                       <span class="badge-${l.front} text-[10px] font-bold px-2 py-0.5 rounded-full">${(FRONTS[l.front] || FRONTS.Otimize).label}</span>
                       <span class="temp-${l.temp} text-[10px] font-bold px-2 py-0.5 rounded-full">${esc(l.temp)}</span>
+                      ${idle >= 4 ? `<span title="Sem movimentação há ${idle} dias" class="font-num text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-500">❄️ ${idle}d</span>` : ''}
                     </div>
                     <span class="font-num text-xs font-bold text-emerald-500">${fmtMoney(l.value)}<span class="font-normal text-[10px] tx-3">${esc(l.unit || '')}</span></span>
                   </div>
@@ -2274,20 +2540,22 @@ function renderCRM() {
                   <div class="font-num flex items-center gap-2 text-[11px] mt-2 ${late ? 'text-red-500 font-semibold' : 'tx-3'}">
                     <span>${late ? 'Atrasado · ' : 'Retorno '}${fmtDateBR(l.nextDate)}</span>
                     ${l.cobrancas ? `<span>· ${l.cobrancas}x</span>` : ''}
+                    ${l.paymentLink ? `<span title="Pix/Link cadastrado">· 💳</span>` : ''}
                     ${cms.length ? `<span>· 💬 ${cms.length}</span>` : ''}
                   </div>
                 </div>
-                <div class="card-drawer flex items-center justify-between gap-2">
+                <div class="card-drawer flex items-center justify-between gap-1.5">
                   ${l.stage === 'fechado'
                     ? (alreadyOnboarded
                         ? `<span class="text-[11px] font-semibold text-emerald-500">✓ Onboarding criado</span>`
                         : `<button data-onboard-lead="${l.id}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer transition">+ Criar Onboarding</button>`)
                     : `<div class="flex items-center gap-1">
-                        <button data-cobrei-lead="${l.id}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 text-[11px] font-semibold cursor-pointer transition">Cobrei +2d</button>
+                        <button data-cobrei-lead="${l.id}" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 text-[11px] font-semibold cursor-pointer transition">+2d</button>
                         <button data-wa-lead="${l.id}" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 text-[11px] font-semibold cursor-pointer transition">WhatsApp</button>
+                        <button data-schedule-lead="${l.id}" title="Agendar diagnóstico" class="px-2 py-1 rounded-lg bg-blue-500/15 hover:bg-blue-500/25 text-blue-500 text-[11px] font-semibold cursor-pointer transition">📅</button>
                       </div>`
                   }
-                  <button data-open-lead="${l.id}" class="text-[11px] font-semibold tx-3 hover:opacity-80 cursor-pointer">Detalhes</button>
+                  <button data-open-lead="${l.id}" class="text-[11px] font-semibold tx-3 hover:opacity-80 cursor-pointer">Abrir</button>
                 </div>
               </article>
             `;
@@ -2615,6 +2883,7 @@ function openLeadModal(id) {
   document.getElementById('leadUnit').value = lead.unit || '/mês';
   document.getElementById('leadNextDate').value = lead.nextDate;
   document.getElementById('leadNextStep').value = lead.nextStep || '';
+  document.getElementById('leadPaymentLink').value = lead.paymentLink || '';
   document.getElementById('leadCobreiBtn').textContent = `Cobrei (+2d) · ${lead.cobrancas || 0}x`;
   document.getElementById('leadOnboardingBtn').classList.toggle('hidden', lead.stage !== 'fechado');
   const cms = Array.isArray(lead.comments) ? lead.comments : [];
@@ -2729,14 +2998,29 @@ document.addEventListener('click', (e) => {
   const waTask = e.target.closest('[data-wa-task]');
   if (waTask) {
     const c = STATE.cards.find(x => x.id === waTask.dataset.waTask);
-    if (c) { openWhatsAppCharge(c.contact, c.title, c.assignee, getNextStepText(c)); handleCobreiTask(c.id); }
+    if (c) openWaModal({ kind: 'task', id: c.id, title: c.title, front: c.front, assignee: c.assignee, contact: c.contact, nextStep: getNextStepText(c) });
     return;
   }
 
   const waLead = e.target.closest('[data-wa-lead]');
   if (waLead) {
     const l = STATE.leads.find(x => x.id === waLead.dataset.waLead);
-    if (l) { openWhatsAppCharge(l.contact, `proposta / retorno (${l.name})`, 'Cliente'); handleCobreiLead(l.id); }
+    if (l) openWaModal({ kind: 'lead', id: l.id, name: l.name, front: l.front, stage: l.stage, value: l.value, unit: l.unit, contact: l.contact, nextStep: l.nextStep, paymentLink: l.paymentLink });
+    return;
+  }
+
+  const schedLead = e.target.closest('[data-schedule-lead]');
+  if (schedLead) { scheduleLeadDiagnostic(schedLead.dataset.scheduleLead); return; }
+
+  const waTplBtn = e.target.closest('[data-select-wa-tpl]');
+  if (waTplBtn && STATE.waContext) {
+    const tplId = waTplBtn.dataset.selectWaTpl;
+    const list = buildWaTemplates(STATE.waContext);
+    const chosen = list.find(t => t.id === tplId);
+    if (chosen) {
+      document.getElementById('waMsgPreview').value = chosen.text;
+      document.querySelectorAll('[data-select-wa-tpl]').forEach(b => b.setAttribute('data-active', b.dataset.selectWaTpl === tplId ? 'true' : 'false'));
+    }
     return;
   }
 
@@ -2835,6 +3119,18 @@ document.getElementById('calBtnSemana').addEventListener('click', () => { STATE.
 document.getElementById('calPrevWeek').addEventListener('click', () => { STATE.weekOffset = Math.max(-1, STATE.weekOffset - 1); renderCalendar(); });
 document.getElementById('calResetWeek').addEventListener('click', () => { STATE.weekOffset = 0; renderCalendar(); });
 document.getElementById('calNextWeek').addEventListener('click', () => { STATE.weekOffset = Math.min(2, STATE.weekOffset + 1); renderCalendar(); });
+document.getElementById('btnCopyFreeSlots').addEventListener('click', async () => {
+  const txt = getFreeSlotsText();
+  try {
+    await navigator.clipboard.writeText(txt);
+    showToast('Horários livres copiados! Cole no WhatsApp.');
+  } catch (_) {
+    prompt('Copie os horários livres:', txt);
+  }
+});
+document.getElementById('btnCrmKanban').addEventListener('click', () => { STATE.crmViewMode = 'kanban'; renderCRM(); bindDragAndDrop(); });
+document.getElementById('btnCrmTable').addEventListener('click', () => { STATE.crmViewMode = 'table'; renderCRM(); });
+document.getElementById('btnCrmPrint').addEventListener('click', printCrmReport);
 document.getElementById('toggleLostLeads').addEventListener('click', () => { STATE.showLostLeads = !STATE.showLostLeads; renderCRM(); bindDragAndDrop(); });
 
 document.getElementById('quickForm').addEventListener('submit', (e) => {
@@ -2905,6 +3201,18 @@ document.getElementById('closeLeadModal').addEventListener('click', closeLead);
 document.getElementById('leadCobreiBtn').addEventListener('click', () => {
   if (STATE.activeLeadId) { const id = STATE.activeLeadId; closeLead(); handleCobreiLead(id); }
 });
+document.getElementById('leadWaTplBtn').addEventListener('click', () => {
+  const l = STATE.leads.find(x => x.id === STATE.activeLeadId);
+  if (!l) return;
+  closeLead();
+  openWaModal({ kind: 'lead', id: l.id, name: l.name, front: l.front, stage: l.stage, value: l.value, unit: l.unit, contact: l.contact, nextStep: l.nextStep, paymentLink: l.paymentLink });
+});
+document.getElementById('leadScheduleBtn').addEventListener('click', () => {
+  if (!STATE.activeLeadId) return;
+  const id = STATE.activeLeadId;
+  closeLead();
+  scheduleLeadDiagnostic(id);
+});
 document.getElementById('leadOnboardingBtn').addEventListener('click', () => {
   if (STATE.activeLeadId) { const id = STATE.activeLeadId; closeLead(); createOnboardingFromLead(id); }
 });
@@ -2922,6 +3230,7 @@ document.getElementById('leadSaveBtn').addEventListener('click', () => {
   lead.unit = document.getElementById('leadUnit').value;
   lead.nextDate = document.getElementById('leadNextDate').value;
   lead.nextStep = document.getElementById('leadNextStep').value.trim();
+  lead.paymentLink = document.getElementById('leadPaymentLink').value.trim();
   if (!wasClosed && lead.stage === 'fechado') celebrate();
   closeLead();
   renderAll();
@@ -3005,11 +3314,13 @@ document.getElementById('confirmNewLead').addEventListener('click', () => {
     unit: document.getElementById('nlUnit').value,
     nextDate: document.getElementById('nlNextDate').value || getTodayISO(),
     nextStep: document.getElementById('nlNextStep').value.trim(),
+    paymentLink: document.getElementById('nlPaymentLink').value.trim(),
     cobrancas: 0
   };
   document.getElementById('nlName').value = '';
   document.getElementById('nlContact').value = '';
   document.getElementById('nlNextStep').value = '';
+  document.getElementById('nlPaymentLink').value = '';
   closeNL(); STATE.activeTab = 'crm'; renderAll();
   showToast('Salvando lead...');
   pushToGoogle({ action: 'add_lead', item });
@@ -3102,6 +3413,29 @@ document.getElementById('connectForm').addEventListener('submit', (e) => {
   syncFromGoogle(false);
 });
 
+const closeWa = () => { STATE.waContext = null; document.getElementById('waModal').classList.add('hidden'); document.getElementById('waModal').classList.remove('flex'); };
+document.getElementById('closeWaModal').addEventListener('click', closeWa);
+document.getElementById('waCopyBtn').addEventListener('click', async () => {
+  const txt = document.getElementById('waMsgPreview').value.trim();
+  if (!txt) return;
+  try { await navigator.clipboard.writeText(txt); showToast('Mensagem copiada!'); } catch (_) { prompt('Copie a mensagem:', txt); }
+});
+document.getElementById('waSendBtn').addEventListener('click', () => {
+  const ctx = STATE.waContext;
+  const msg = document.getElementById('waMsgPreview').value.trim();
+  const shouldLog = document.getElementById('waLogChargeChk').checked;
+  if (!ctx || !msg) return;
+  const digits = String(ctx.contact || '').replace(/\D/g, '');
+  const phone = digits.length >= 10 ? (digits.startsWith('55') ? digits : '55' + digits) : '';
+  const url = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank', 'noopener');
+  closeWa();
+  if (shouldLog) {
+    if (ctx.kind === 'lead') handleCobreiLead(ctx.id);
+    else if (ctx.kind === 'task') handleCobreiTask(ctx.id);
+  }
+});
+
 const closeAudit = () => { document.getElementById('auditModal').classList.add('hidden'); document.getElementById('auditModal').classList.remove('flex'); };
 document.getElementById('btnOpenAudit').addEventListener('click', () => {
   document.getElementById('auditList').innerHTML = STATE.audit.length
@@ -3121,7 +3455,7 @@ document.getElementById('globalSearchInput').addEventListener('input', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    [closeCard, closeLead, closeNT, closeNP, closeNL, closeSlot, closeEv, closeConn, closeAudit].forEach(fn => fn());
+    [closeCard, closeLead, closeNT, closeNP, closeNL, closeSlot, closeEv, closeConn, closeAudit, closeWa].forEach(fn => fn());
     return;
   }
   const tag = (document.activeElement && document.activeElement.tagName) || '';
