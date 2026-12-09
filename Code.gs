@@ -686,33 +686,59 @@ function capturaRapida_(texto, origem) {
 
 const PROCESS_TEMPLATES_GS = {
   Abertura: [
-    'Documentos enviados / recebidos',
-    'Viabilidade e Contrato Social',
-    'Protocolo Junta / CNPJ / IE / Alvará',
-    'Certificado Digital e Regime Tributário',
-    'Cadastro completo no sistema contábil',
-    'Boas-vindas e 1º fechamento conferido'
-  ],
-  Onboarding: [
-    'Contrato assinado e procuração e-CAC',
-    'Docs e balancete do contador anterior',
-    'Cadastro da empresa e equipe no sistema',
-    'Reunião de alinhamento com o cliente',
-    '1º mês conferido e rodando liso'
+    'Proposta comercial enviada e aprovada',
+    'Contrato de prestação de serviços assinado',
+    'Cobrança de honorários de abertura paga',
+    'Coleta de documentos dos sócios e dados do endereço (IPTU/Inscrição)',
+    'Consulta de viabilidade (Prefeitura / JUCESC) aprovada',
+    'Minuta do Contrato Social validada, assinada e taxas (JUCESC/Prefeitura) pagas',
+    'Protocolo e deferimento na JUCESC + emissão do CNPJ',
+    'Inscrição Municipal / Alvará e Inscrição Estadual (se aplicável)',
+    'Emissão do Certificado Digital (e-CNPJ / e-CPF) e Procuração e-CAC',
+    'Enquadramento tributário (opção pelo Simples Nacional / regime definido)',
+    'Configuração nos sistemas (Omie, Domínio, Acessórias e emissor de NF)',
+    'Boas-vindas, envio do e-book e entrega da empresa para a equipe (Karen / Nicolas)'
   ],
   'Alteração': [
-    'Documentos e definições recebidos',
-    'Minuta aprovada e assinada',
-    'Protocolo Junta Comercial',
-    'Atualização RFB / Prefeitura / Órgãos',
-    'Atualizado no sistema e confirmado com cliente'
+    'Levantamento das alterações (sócios, endereço, CNAE, capital, nome) e proposta enviada',
+    'Proposta aprovada e cobrança de honorários de alteração paga',
+    'Coleta de documentos dos sócios / endereço (IPTU, se aplicável)',
+    'Consulta de viabilidade (Prefeitura / JUCESC) aprovada',
+    'Minuta da Alteração validada, assinada e taxas (JUCESC/Prefeitura) pagas',
+    'Protocolo e deferimento na JUCESC + atualização do CNPJ (RFB)',
+    'Atualização na Prefeitura (IM/Alvará) e SEFAZ/IE (se aplicável)',
+    'Atualização nos sistemas (Omie, Domínio e Acessórias) e conferência de certificado/regime',
+    'Envio dos documentos alterados ao cliente'
+  ],
+  Baixa: [
+    'Proposta de baixa enviada, aprovada e cobrança de honorários paga',
+    'Levantamento de pendências fiscais, parcelamentos, funcionários e certidões (RFB / SEFAZ / Prefeitura)',
+    'Conferência de obrigações pendentes e encerramento de folha / notas (se houver)',
+    'Minuta do Distrato Social validada, assinada e taxas (JUCESC) pagas',
+    'Protocolo e deferimento da baixa na JUCESC + baixa do CNPJ (RFB)',
+    'Baixa da Inscrição Municipal (Prefeitura) e Inscrição Estadual (SEFAZ, se aplicável)',
+    'Entrega das declarações finais de extinção (DEFIS / ECF / ECD / eSocial / DCTFWeb)',
+    'Inativação nos sistemas (Omie, Domínio e Acessórias) e cancelamento da cobrança recorrente',
+    'Envio do Distrato, Certidão de Baixa e declarações finais ao cliente'
+  ],
+  Onboarding: [
+    'Proposta comercial aprovada e contrato de prestação de serviços assinado',
+    'Cadastro financeiro e cobrança recorrente configurados (Omie)',
+    'Certificado digital, procuração e-CAC, vínculo no CRC e acessos (Prefeitura / SEFAZ) recebidos',
+    'Solicitação e recebimento de documentos, balancete e histórico do contador anterior',
+    'Diagnóstico inicial de pendências fiscais, parcelamentos, folha/DP e regime tributário',
+    'Cadastro completo no Domínio e Acessórias + conferência do emissor de NF',
+    'Reunião de alinhamento e envio do e-book de boas-vindas',
+    'Entrega da empresa para a equipe (Karen / Nicolas) e 1º fechamento mensal conferido'
   ],
   Consultoria: [
-    'Levantamento de documentos e dados',
-    'Diagnóstico, estudo e cálculos',
-    'Reunião de apresentação / entrega',
-    'Protocolos e execução das ações',
-    'Acompanhamento final e encerrado'
+    'Diagnóstico inicial e envio da proposta comercial',
+    'Proposta aprovada, contrato assinado e cobrança de honorários (ou sinal) paga',
+    'Levantamento e recebimento de documentos, declarações e dados',
+    'Estudo técnico, simulações/cálculos e montagem do parecer ou plano de ação',
+    'Reunião de apresentação e entrega do material ao cliente',
+    'Execução das ações e protocolos (saída fiscal, declarações, ajustes tributários)',
+    'Conferência final, envio dos comprovantes e encerramento (com cobrança final, se aplicável)'
   ]
 };
 
@@ -1084,7 +1110,7 @@ function interpretarComGemini_(apiKey, texto, audioBase64, audioMime) {
     '      "front": "SR|Otimize|Sette|Reforma|Particular",',
     '      "assignee": "Comigo|Karen|Nicolas|Tiago|Elizandra|Kalleo|Anilton|Graciele|Cliente",',
     '      "type": "Tarefa|Follow-up|Entrega/prazo|Marcar reunião|Processo",',
-    '      "processModel": "Abertura|Onboarding|Alteração|Consultoria|Livre",',
+    '      "processModel": "Abertura|Alteração|Baixa|Onboarding|Consultoria|Livre",',
     '      "stage": "novo|diagnostico|proposta|fechado|perdido (para lead ou update_lead)",',
     '      "unit": "/mês|projeto (para lead ou update_lead)",',
     '      "createOnboarding": false,',

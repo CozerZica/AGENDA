@@ -1293,42 +1293,71 @@ const PROCESS_TEMPLATES = {
   Abertura: {
     label: '🏢 Abertura',
     steps: [
-      'Documentos enviados / recebidos',
-      'Viabilidade e Contrato Social',
-      'Protocolo Junta / CNPJ / IE / Alvará',
-      'Certificado Digital e Regime Tributário',
-      'Cadastro completo no sistema contábil',
-      'Boas-vindas e 1º fechamento conferido'
+      'Proposta comercial enviada e aprovada',
+      'Contrato de prestação de serviços assinado',
+      'Cobrança de honorários de abertura paga',
+      'Coleta de documentos dos sócios e dados do endereço (IPTU/Inscrição)',
+      'Consulta de viabilidade (Prefeitura / JUCESC) aprovada',
+      'Minuta do Contrato Social validada, assinada e taxas (JUCESC/Prefeitura) pagas',
+      'Protocolo e deferimento na JUCESC + emissão do CNPJ',
+      'Inscrição Municipal / Alvará e Inscrição Estadual (se aplicável)',
+      'Emissão do Certificado Digital (e-CNPJ / e-CPF) e Procuração e-CAC',
+      'Enquadramento tributário (opção pelo Simples Nacional / regime definido)',
+      'Configuração nos sistemas (Omie, Domínio, Acessórias e emissor de NF)',
+      'Boas-vindas, envio do e-book e entrega da empresa para a equipe (Karen / Nicolas)'
+    ]
+  },
+  'Alteração': {
+    label: '📝 Alteração',
+    steps: [
+      'Levantamento das alterações (sócios, endereço, CNAE, capital, nome) e proposta enviada',
+      'Proposta aprovada e cobrança de honorários de alteração paga',
+      'Coleta de documentos dos sócios / endereço (IPTU, se aplicável)',
+      'Consulta de viabilidade (Prefeitura / JUCESC) aprovada',
+      'Minuta da Alteração validada, assinada e taxas (JUCESC/Prefeitura) pagas',
+      'Protocolo e deferimento na JUCESC + atualização do CNPJ (RFB)',
+      'Atualização na Prefeitura (IM/Alvará) e SEFAZ/IE (se aplicável)',
+      'Atualização nos sistemas (Omie, Domínio e Acessórias) e conferência de certificado/regime',
+      'Envio dos documentos alterados ao cliente'
+    ]
+  },
+  Baixa: {
+    label: '🛑 Baixa',
+    steps: [
+      'Proposta de baixa enviada, aprovada e cobrança de honorários paga',
+      'Levantamento de pendências fiscais, parcelamentos, funcionários e certidões (RFB / SEFAZ / Prefeitura)',
+      'Conferência de obrigações pendentes e encerramento de folha / notas (se houver)',
+      'Minuta do Distrato Social validada, assinada e taxas (JUCESC) pagas',
+      'Protocolo e deferimento da baixa na JUCESC + baixa do CNPJ (RFB)',
+      'Baixa da Inscrição Municipal (Prefeitura) e Inscrição Estadual (SEFAZ, se aplicável)',
+      'Entrega das declarações finais de extinção (DEFIS / ECF / ECD / eSocial / DCTFWeb)',
+      'Inativação nos sistemas (Omie, Domínio e Acessórias) e cancelamento da cobrança recorrente',
+      'Envio do Distrato, Certidão de Baixa e declarações finais ao cliente'
     ]
   },
   Onboarding: {
     label: '🔄 Troca / Onboarding',
     steps: [
-      'Contrato assinado e procuração e-CAC',
-      'Docs e balancete do contador anterior',
-      'Cadastro da empresa e equipe no sistema',
-      'Reunião de alinhamento com o cliente',
-      '1º mês conferido e rodando liso'
-    ]
-  },
-  'Alteração': {
-    label: '📝 Alteração / Baixa',
-    steps: [
-      'Documentos e definições recebidos',
-      'Minuta aprovada e assinada',
-      'Protocolo Junta Comercial',
-      'Atualização RFB / Prefeitura / Órgãos',
-      'Atualizado no sistema e confirmado com cliente'
+      'Proposta comercial aprovada e contrato de prestação de serviços assinado',
+      'Cadastro financeiro e cobrança recorrente configurados (Omie)',
+      'Certificado digital, procuração e-CAC, vínculo no CRC e acessos (Prefeitura / SEFAZ) recebidos',
+      'Solicitação e recebimento de documentos, balancete e histórico do contador anterior',
+      'Diagnóstico inicial de pendências fiscais, parcelamentos, folha/DP e regime tributário',
+      'Cadastro completo no Domínio e Acessórias + conferência do emissor de NF',
+      'Reunião de alinhamento e envio do e-book de boas-vindas',
+      'Entrega da empresa para a equipe (Karen / Nicolas) e 1º fechamento mensal conferido'
     ]
   },
   Consultoria: {
     label: '💡 Consultoria',
     steps: [
-      'Levantamento de documentos e dados',
-      'Diagnóstico, estudo e cálculos',
-      'Reunião de apresentação / entrega',
-      'Protocolos e execução das ações',
-      'Acompanhamento final e encerrado'
+      'Diagnóstico inicial e envio da proposta comercial',
+      'Proposta aprovada, contrato assinado e cobrança de honorários (ou sinal) paga',
+      'Levantamento e recebimento de documentos, declarações e dados',
+      'Estudo técnico, simulações/cálculos e montagem do parecer ou plano de ação',
+      'Reunião de apresentação e entrega do material ao cliente',
+      'Execução das ações e protocolos (saída fiscal, declarações, ajustes tributários)',
+      'Conferência final, envio dos comprovantes e encerramento (com cobrança final, se aplicável)'
     ]
   },
   Livre: {
@@ -2751,11 +2780,14 @@ function renderModalChecklist(card) {
   document.getElementById('modalChecklistItems').innerHTML = steps.length
     ? steps.map((st, idx) => `
       <div class="flex items-center justify-between gap-2 surf-2 rounded-xl px-2.5 py-1.5 text-xs">
-        <label data-modal-toggle-step="${idx}" class="flex items-center gap-2 flex-1 cursor-pointer select-none">
-          <input type="checkbox" ${st.done ? 'checked' : ''} class="accent-emerald-500 pointer-events-none">
-          <span class="${st.done ? 'line-through tx-3' : 'tx-1'}">${esc(st.text)}</span>
+        <label data-modal-toggle-step="${idx}" class="flex items-center gap-2 flex-1 cursor-pointer select-none min-w-0">
+          <input type="checkbox" ${st.done ? 'checked' : ''} class="accent-emerald-500 pointer-events-none shrink-0">
+          <span class="${st.done ? 'line-through tx-3' : 'tx-1'} break-words">${esc(st.text)}</span>
         </label>
-        <button type="button" data-modal-del-step="${idx}" class="tx-3 hover:text-red-500 font-bold px-1 cursor-pointer" title="Remover etapa">&times;</button>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-modal-edit-step="${idx}" class="tx-3 hover:text-blue-500 px-1 cursor-pointer text-[11px]" title="Editar texto da etapa">✏️</button>
+          <button type="button" data-modal-del-step="${idx}" class="tx-3 hover:text-red-500 font-bold px-1 cursor-pointer" title="Remover etapa">&times;</button>
+        </div>
       </div>
     `).join('')
     : '<p class="text-[11px] tx-3">Sem etapas cadastradas. Adicione abaixo se quiser acompanhar como checklist.</p>';
@@ -2978,6 +3010,23 @@ document.addEventListener('click', (e) => {
       renderModalChecklist(card);
       renderAll();
       pushToGoogle({ action: 'update_task', item: card }, 'step:' + card.id);
+    }
+    return;
+  }
+
+  const modalEditStep = e.target.closest('[data-modal-edit-step]');
+  if (modalEditStep) {
+    const card = STATE.cards.find(c => c.id === STATE.activeCardId);
+    const idx = Number(modalEditStep.dataset.modalEditStep);
+    if (card && Array.isArray(card.checklist) && card.checklist[idx]) {
+      const novoTexto = prompt('Editar texto da etapa:', card.checklist[idx].text);
+      if (novoTexto !== null && novoTexto.trim() && novoTexto.trim() !== card.checklist[idx].text) {
+        card.checklist[idx].text = novoTexto.trim();
+        renderModalChecklist(card);
+        renderAll();
+        showToast('Etapa atualizada!');
+        pushToGoogle({ action: 'update_task', item: card }, 'step:' + card.id);
+      }
     }
     return;
   }
